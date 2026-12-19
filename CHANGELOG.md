@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.3 — 2026-12-20
+
+- Restyle document tabs with file-type icons, a clearer active state, separate unsaved indicators and fixed 28px close targets.
+- Keep tab buttons stable during editing and preserve keyboard focus.
+- Close to the adjacent document, preserve the active editor when closing a background tab, and retain unsaved content when cancellation is selected.
+- Add arrow/Home/End navigation, tab/panel associations and isolated native tab tests at 1180px and 720px.
+
 ## 0.1.2 — 2026-12-20
 
 - Prepare an independent desktop-only source history with English/Turkish documentation, security reporting and contribution guidance.

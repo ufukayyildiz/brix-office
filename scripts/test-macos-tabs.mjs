@@ -6,11 +6,13 @@ const run=async(cmd,args,options={})=>{const child=spawn(cmd,args,{cwd:root,stdi
 const env={...process.env,VITE_NATIVE_SMOKE:'1',CARGO_TARGET_DIR:join(root,'.build-target-tabs')};delete env.BRIX_NOTARY_PROFILE;
 await run('npm',['run','app:build','--','--debug','--bundles','app','--config',config,'--','--locked'],{env});
 const app=join(root,'.build-target-tabs/debug/bundle/macos/Brix Office Tab Tests.app');
+console.log('Tab UI evidence: '+dir);
 for(const width of [1180,720]){
  const log=join(dir,`tabs-${width}.log`),stdout=join(dir,`tabs-${width}.stdout`);await writeFile(log,'');
  await run('/usr/bin/open',['-n','-F','-W','-a',app,'--stdout',stdout,'--stderr',log,'--env','BRIX_OFFICE_NATIVE_SMOKE=1','--env','BRIX_OFFICE_TABS_SMOKE=1','--env','BRIX_OFFICE_NATIVE_DISCARD=deny','--env',`BRIX_OFFICE_TAB_TEST_WIDTH=${width}`,'--args','-ApplePersistenceIgnoreState','YES','-NSQuitAlwaysKeepsWindows','NO']);
- const report=await readFile(log,'utf8');if(!report.includes('TABS ALL PASS'))throw Error(report);
+ const report=await readFile(log,'utf8');
  const match=(await readFile(stdout,'utf8')).match(/OFFICE_NATIVE_IMAGE ([A-Za-z0-9+/=]+)/);if(!match)throw Error('Native snapshot missing');await writeFile(join(dir,`tabs-${width}.png`),Buffer.from(match[1],'base64'));
+ if(!report.includes('TABS ALL PASS'))throw Error(report);
  console.log(report.split('\n').filter(l=>l.includes('TABS ')).join('\n'));
 }
 console.log('Tab UI evidence: '+dir);

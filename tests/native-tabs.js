@@ -15,6 +15,7 @@
   sheet.name='Bütçe 2026.xlsx';word.name='Satın alma ve üretim planı — çok uzun bir belge başlığı.docx';note.name='Görüşme notları.txt';last.name='Yapılacaklar.txt';api.render();
   const original=button(note.id);api.select(note.id);original.focus();api.render();
   assert(button(note.id)===original&&document.activeElement===original,'Rerender replaced the close button or lost focus');
+  api.select(sheet.id);assert(document.activeElement===label(sheet.id),'Focus remained on an inactive close button');
   label(sheet.id).focus();label(sheet.id).dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
   assert(api.active===word.id&&document.activeElement===label(word.id),'Arrow navigation failed');
   label(word.id).dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true,cancelable:true}));assert(api.active===last.id,'End navigation failed');
@@ -32,13 +33,13 @@
    const r=button(doc.id).getBoundingClientRect(),text=label(doc.id).getBoundingClientRect();assert(r.width>=27.5&&r.height>=27.5,'Close hit area smaller than 28px');assert(text.right<=r.left+1,'Title overlaps close button');
    assert(label(doc.id).getAttribute('aria-controls')===doc.panel.id&&doc.panel.getAttribute('role')==='tabpanel','Tab panel association missing');
   }
-  await invoke('plugin:event|emit',{event:'native-snapshot',payload:null});await new Promise(r=>setTimeout(r,1100));
+  button(preview.id).focus();await invoke('plugin:event|emit',{event:'native-snapshot',payload:null});await new Promise(r=>setTimeout(r,1100));
   await report('TABS GEOMETRY, FOCUS, CLOSE, CANCEL AND KEYBOARD PASS '+innerWidth);
   for(let i=0;i<14;i++)await api.create('text');
   const selected=api.active;const r=button(selected).getBoundingClientRect();
   assert(document.querySelector('#tabs').scrollWidth>document.querySelector('#tabs').clientWidth,'Overflow fixture did not overflow');
   assert(r.left>=0&&r.right<=innerWidth+1,'Active close button is offscreen after overflow');
-  assert(document.querySelectorAll('[role="tab"][aria-selected="true"]').length===1,'Multiple active tabs');
+  assert(document.querySelectorAll('#tabs [role="tab"][aria-selected="true"]').length===1,'Multiple active tabs');
   document.querySelector('#language').value='en';document.querySelector('#language').dispatchEvent(new Event('change'));
   assert(button(selected).ariaLabel.startsWith('Close tab:'),'Close label did not localize');
   for(const doc of api.documents.values())doc.dirty=false;

@@ -25,7 +25,7 @@ function render(){
  for(const doc of documents.values())doc.panel.hidden=doc.id!==active;
  const doc=documents.get(active);$('save').disabled=$('save-as').disabled=!doc?.ready||doc?.unsupported||saving;
 }
-function select(id){if(!documents.has(id))return;active=id;render();tabs.reveal(id);window.dispatchEvent(new Event('resize'));}
+function select(id){if(!documents.has(id))return;const tabFocus=$('tabs').contains(document.activeElement);active=id;render();tabs.reveal(id);if(tabFocus)tabs.focus(id);window.dispatchEvent(new Event('resize'));}
 function changed(doc){if(!doc.ready)return;doc.revision++;doc.dirty=true;render();}
 async function officeEngine(){return engine??=import('bymoffice');}
 async function create(kind){
