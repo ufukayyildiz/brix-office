@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.4 — 2026-12-20
+
+- Keep Word and Excel formatting tools within the window; move overflow into a right-side arrow list with icons and localized labels.
+- Preserve original engine commands, select controls and nested color menus.
+- Restore tools to the row when the window grows; support keyboard navigation, Escape and outside dismissal.
+- Verify real formatting, font-size changes, nested menus, resizing and scrollable keyboard access in native macOS WebKit.
+
 ## 0.1.3 — 2026-12-20
 
 - Restyle document tabs with file-type icons, a clearer active state, separate unsaved indicators and fixed 28px close targets.

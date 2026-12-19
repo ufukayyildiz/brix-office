@@ -3,6 +3,7 @@ import {listen} from '@tauri-apps/api/event';
 import {messages,normalizeLanguage} from './i18n.js';
 import './style.css';
 import {createDocumentTabs} from './document-tabs.js';
+import {adaptToolbar} from './toolbar-overflow.js';
 const $=id=>document.getElementById(id),documents=new Map();
 const native=Boolean(window.__TAURI_INTERNALS__);
 let active,saving=false,engine;
@@ -16,13 +17,13 @@ function applyLanguage(){
  for(const node of document.querySelectorAll('[data-i18n]'))node.textContent=t(node.dataset.i18n);
  $('settings-button').title=$('settings-button').ariaLabel=t('settings');
  $('settings-close').ariaLabel=t('close');$('tabs').ariaLabel=t('documents');$('language').value=language;
- for(const doc of documents.values())if(doc.office)(doc.office.editor||doc.office.view).setLocale(language);
+ for(const doc of documents.values())if(doc.office){(doc.office.editor||doc.office.view).setLocale(language);doc.toolbar?.refresh();}
  render();
 }
 function render(){
  $('welcome').hidden=documents.size>0;
  tabs.render(documents,active,{saving,closing,t});
- for(const doc of documents.values())doc.panel.hidden=doc.id!==active;
+ for(const doc of documents.values()){doc.panel.hidden=doc.id!==active;if(doc.panel.hidden)doc.toolbar?.close();}
  const doc=documents.get(active);$('save').disabled=$('save-as').disabled=!doc?.ready||doc?.unsupported||saving;
 }
 function select(id){if(!documents.has(id))return;const tabFocus=$('tabs').contains(document.activeElement);active=id;render();tabs.reveal(id);if(tabFocus)tabs.focus(id);window.dispatchEvent(new Event('resize'));}
@@ -55,11 +56,12 @@ async function attach(info,data,kind){
    const api=await officeEngine();const bytes=data?new Uint8Array(data):await api.createBlank(kind==='calc'?'xlsx':'docx',{locale:language});
    const container=document.createElement('div');container.className='office-container';doc.element.append(container);
    doc.office=await api.mount(container,{file:bytes,fileName:doc.name,locale:language,fontsUrl:new URL('fonts/',location.href).href,convert:true,toolbar:true,onLinkClick:()=>false,onDocumentChange:()=>changed(doc),onChange:()=>changed(doc),onNotice:notice=>status(notice.message),onSave:bytes=>save(false,doc.id,bytes),onError:error=>status(String(error))});
+   doc.toolbar=adaptToolbar(container.querySelector('.bym-toolbar'),{t});
    doc.converted=doc.office.conversion;
    doc.unsupported=['doc','xls','rtf'].includes(doc.office.file.format)&&!doc.converted;loading.remove();
   }
   doc.ready=true;render();status(doc.unsupported?t('readOnly'):doc.converted?t('legacy'):t('ready'));
- }catch(error){doc.office?.destroy();documents.delete(doc.id);doc.panel.remove();await invoke('close_document',{id:doc.id});if(active===doc.id)active=[...documents.keys()].at(-1);render();status(String(error));}
+ }catch(error){doc.toolbar?.destroy();doc.office?.destroy();documents.delete(doc.id);doc.panel.remove();await invoke('close_document',{id:doc.id});if(active===doc.id)active=[...documents.keys()].at(-1);render();status(String(error));}
 }
 function textBytes(doc){
  const value=doc.element.value;
@@ -93,7 +95,7 @@ async function closeDocument(id){
   if(doc.dirty&&!await invoke('confirm_discard',{name:doc.name,language}))return;
   await invoke('close_document',{id});
   const order=[...documents.keys()],index=order.indexOf(id),next=order[index+1]||order[index-1];
-  doc.office?.destroy();doc.panel.remove();documents.delete(id);closed=true;
+  doc.toolbar?.destroy();doc.office?.destroy();doc.panel.remove();documents.delete(id);closed=true;
   if(active===id)active=next;
  }finally{
   closing.delete(id);doc.panel.inert=false;render();
@@ -116,7 +118,7 @@ if(native){
  const drain=async()=>{if(draining)return;draining=true;try{while(true){const batch=await invoke('take_opened_documents');if(!batch.length)break;for(const info of batch)await attach(info,await invoke('read_document',{id:info.id}));}}catch(error){status(String(error));}finally{draining=false;}};
  listen('documents-opened',drain).then(drain).catch(error=>status(String(error)));
  invoke('app_version').then(version=>$('version').textContent=`v${version}`).catch(error=>status(String(error)));
- listen('request-close',async()=>{if(saving||[...documents.values()].some(doc=>!doc.ready))return status(t('busy'));if([...documents.values()].some(doc=>doc.dirty)&&!await invoke('confirm_discard',{name:null,language}))return;for(const doc of documents.values())doc.office?.destroy();await invoke('quit_application');});
+ listen('request-close',async()=>{if(saving||[...documents.values()].some(doc=>!doc.ready))return status(t('busy'));if([...documents.values()].some(doc=>doc.dirty)&&!await invoke('confirm_discard',{name:null,language}))return;for(const doc of documents.values()){doc.toolbar?.destroy();doc.office?.destroy();}await invoke('quit_application');});
 }
 if(import.meta.env.VITE_NATIVE_SMOKE==='1')globalThis.__BRIX_TEST__={documents,create,save,select,closeDocument,applyLanguage,render,get language(){return language;},get active(){return active;}};
 applyLanguage();status(t('ready'));

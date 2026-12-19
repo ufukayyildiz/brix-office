@@ -1,7 +1,7 @@
 (async()=>{
  const invoke=window.__TAURI_INTERNALS__.invoke;
  const report=message=>invoke('plugin:event|emit',{event:'native-smoke',payload:message});
- const wait=async check=>{for(let i=0;i<300;i++){if(check())return;await new Promise(r=>setTimeout(r,50));}throw Error('Tab test timeout: '+document.querySelector('#status')?.textContent);};
+ const wait=async (check,step='')=>{for(let i=0;i<300;i++){if(check())return;await new Promise(r=>setTimeout(r,50));}throw Error('Tab test timeout '+step+': '+document.querySelector('#status')?.textContent);};
  const assert=(value,message)=>{if(!value)throw Error(message);};
  const button=id=>document.querySelector(`[data-document-id="${id}"] .tab-close`);
  const label=id=>document.getElementById(`tab-${id}`);
@@ -12,6 +12,40 @@
   for(const kind of ['calc','writer','text','text'])await api.create(kind);
   assert(api.documents.size===4,'Could not create four tabs');
   const [sheet,word,note,last]=[...api.documents.values()];
+  const testToolbar=async doc=>{
+   api.select(doc.id);if(doc.office.kind==='document'){doc.office.view.selectAll();assert(doc.office.view.insertText('Araç çubuğu testi'),'Word fixture refused text');doc.office.view.selectAll();}
+   const bar=doc.element.querySelector('.office-toolbar');
+   const row=bar.querySelector('.office-tools-row'),list=bar.querySelector('.office-tools-list'),more=bar.querySelector('.office-tools-more');
+   await wait(()=>!more.hidden&&row.children.length>0,'toolbar ready '+doc.office.kind);
+   assert(bar.scrollWidth<=bar.clientWidth+1,'Toolbar overflows without a visible arrow');
+   const b=more.getBoundingClientRect();assert(b.right<=innerWidth&&b.left>=0,'Overflow arrow is offscreen');
+   for(const node of row.querySelectorAll('button,select'))if(!node.hidden){const r=node.getBoundingClientRect();assert(r.right<=row.getBoundingClientRect().right+1,'A visible tool is clipped');}
+   more.focus();more.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));
+   assert(!list.hidden&&list.contains(document.activeElement),'Keyboard did not open/focus tool list');
+   for(const node of list.querySelectorAll('button,select'))assert(node.getAttribute('aria-label')||node.title,'Overflow tool has no accessible label');
+   const enabled=[...list.querySelectorAll('button,select')].filter(node=>!node.disabled);enabled[0].dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true,cancelable:true}));assert(document.activeElement===enabled.at(-1),'End did not reach the last tool');assert(enabled.at(-1).getBoundingClientRect().bottom<=list.getBoundingClientRect().bottom+1,'Last tool is clipped instead of scrolling into view: '+enabled.at(-1).getBoundingClientRect().bottom+' / '+list.getBoundingClientRect().bottom);
+   list.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));assert(list.hidden&&document.activeElement===more,'Escape did not close/focus the arrow');
+   const initialCount=bar.querySelectorAll('[data-command]').length;
+   // Simulate both layout extremes in the native WebView, then restore actual window width.
+   const editor=bar.parentElement;editor.style.width='520px';await new Promise(r=>setTimeout(r,150));
+   more.click();const align=list.querySelector('[data-command="alignRight"]');assert(align&&!align.disabled,'Expected alignment tool in overflow');
+   align.click();await wait(()=>align.getAttribute('aria-pressed')==='true','alignment '+doc.office.kind);assert(list.hidden,'Tool command did not close list');assert(doc.dirty,'Overflow command did not reach the real document');
+   more.click();const popup=list.querySelector('[data-command="textColor"]');
+   assert(popup,'Color tool missing from overflow');popup.click();await wait(()=>doc.element.querySelector('.bym-popover'),'color menu '+doc.office.kind);
+   const palette=doc.element.querySelector('.bym-popover');assert(palette.getBoundingClientRect().right<=innerWidth+1,'Color submenu is offscreen');
+   palette.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+   list.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+   editor.style.width='280px';await new Promise(r=>setTimeout(r,150));more.click();
+   const size=list.querySelector('.bym-tb-size');assert(size,'Font size list is not accessible in overflow');const revision=doc.revision;size.value='18';size.dispatchEvent(new Event('change',{bubbles:true}));await wait(()=>doc.revision>revision,'size change '+doc.office.kind);assert(list.hidden,'Changing a select did not close the list');
+   editor.style.width='2500px';await new Promise(r=>setTimeout(r,150));assert(more.hidden&&list.children.length===0,'Tools did not return to the row after widening');
+   editor.style.width='';await new Promise(r=>setTimeout(r,150));assert(!more.hidden,'Arrow did not return after narrowing');
+   assert(bar.querySelectorAll('[data-command]').length===initialCount,'Resize duplicated or lost engine controls');
+   more.click();document.querySelector('#status').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));assert(list.hidden,'Outside click did not close tools');
+   await report('TOOLBAR OVERFLOW, COMMAND, SUBMENU, RESIZE AND KEYBOARD PASS '+doc.office.kind+' '+innerWidth);
+  };
+  await testToolbar(sheet);await testToolbar(word);
+  sheet.dirty=false;word.dirty=false;
+
   sheet.name='Bütçe 2026.xlsx';word.name='Satın alma ve üretim planı — çok uzun bir belge başlığı.docx';note.name='Görüşme notları.txt';last.name='Yapılacaklar.txt';api.render();
   const original=button(note.id);api.select(note.id);original.focus();api.render();
   assert(button(note.id)===original&&document.activeElement===original,'Rerender replaced the close button or lost focus');
@@ -33,7 +67,7 @@
    const r=button(doc.id).getBoundingClientRect(),text=label(doc.id).getBoundingClientRect();assert(r.width>=27.5&&r.height>=27.5,'Close hit area smaller than 28px');assert(text.right<=r.left+1,'Title overlaps close button');
    assert(label(doc.id).getAttribute('aria-controls')===doc.panel.id&&doc.panel.getAttribute('role')==='tabpanel','Tab panel association missing');
   }
-  button(preview.id).focus();await invoke('plugin:event|emit',{event:'native-snapshot',payload:null});await new Promise(r=>setTimeout(r,1100));
+  preview.element.querySelector('.office-tools-more').click();await invoke('plugin:event|emit',{event:'native-snapshot',payload:null});await new Promise(r=>setTimeout(r,1100));
   await report('TABS GEOMETRY, FOCUS, CLOSE, CANCEL AND KEYBOARD PASS '+innerWidth);
   for(let i=0;i<14;i++)await api.create('text');
   const selected=api.active;const r=button(selected).getBoundingClientRect();
@@ -41,7 +75,7 @@
   assert(r.left>=0&&r.right<=innerWidth+1,'Active close button is offscreen after overflow');
   assert(document.querySelectorAll('#tabs [role="tab"][aria-selected="true"]').length===1,'Multiple active tabs');
   document.querySelector('#language').value='en';document.querySelector('#language').dispatchEvent(new Event('change'));
-  assert(button(selected).ariaLabel.startsWith('Close tab:'),'Close label did not localize');
+  assert(button(selected).ariaLabel.startsWith('Close tab:'),'Close label did not localize');assert(preview.element.querySelector('.office-tools-more').ariaLabel==='More tools','Tool menu did not localize');
   for(const doc of api.documents.values())doc.dirty=false;
   for(const id of [...api.documents.keys()])await api.closeDocument(id);
   assert(document.querySelector('#tabs').children.length===0&&!document.querySelector('#welcome').hidden,'Final close left stale tabs or a hidden welcome');
