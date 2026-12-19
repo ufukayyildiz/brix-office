@@ -25,7 +25,7 @@
   button(word.id).click();await wait(()=>!api.documents.has(word.id));assert(api.active===note.id&&document.activeElement===note.element,'Closing a background tab changed the active editor');
   api.select(sheet.id);button(sheet.id).focus();button(sheet.id).click();await wait(()=>!api.documents.has(sheet.id));
   assert(api.active===note.id&&document.activeElement===label(note.id),'Closing active tab did not choose/focus its right neighbor');
-  button(note.id).focus();button(note.id).click();await wait(()=>!button(note.id).disabled);
+  button(note.id).focus();button(note.id).click();assert(note.panel.inert,'Closing editor still accepts input');await wait(()=>!button(note.id).disabled);assert(!note.panel.inert,'Cancel left the editor disabled');
   assert(api.documents.has(note.id)&&note.dirty&&api.active===note.id,'Cancel lost unsaved contents');assert(document.activeElement===button(note.id),'Cancel lost close-button focus');
   await api.create('calc');const preview=api.documents.get(api.active);preview.name='Bütçe 2026.xlsx';preview.office.view.setCellInput(0,0,'Bütçe 2026');preview.office.view.setCellInput(1,0,'Gelir');preview.office.view.setCellInput(1,1,'125000');preview.office.view.setCellInput(2,0,'Gider');preview.office.view.setCellInput(2,1,'84000');preview.office.view.setCellInput(3,0,'Fark');preview.office.view.setCellInput(3,1,'=B2-B3');
   await api.create('writer');api.documents.get(api.active).name='Satın alma ve üretim planı — uzun başlık.docx';api.select(preview.id);api.render();

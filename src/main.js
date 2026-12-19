@@ -87,7 +87,7 @@ async function closeDocument(id){
  if(saving||!doc.ready)return status(t('busy'));
  const previousFocus=document.activeElement;
  const restoreFocus=tabs.focusedWithin(id),editorFocus=doc.panel.contains(previousFocus);
- closing.add(id);render();
+ closing.add(id);doc.panel.inert=true;render();
  let closed=false;
  try{
   if(doc.dirty&&!await invoke('confirm_discard',{name:doc.name,language}))return;
@@ -96,7 +96,7 @@ async function closeDocument(id){
   doc.office?.destroy();doc.panel.remove();documents.delete(id);closed=true;
   if(active===id)active=next;
  }finally{
-  closing.delete(id);render();
+  closing.delete(id);doc.panel.inert=false;render();
   if(closed){tabs.reveal(active);if(restoreFocus||editorFocus)tabs.focus(active);window.dispatchEvent(new Event('resize'));}
   else if(restoreFocus)tabs.focusClose(id);
   else if(editorFocus)previousFocus?.focus({preventScroll:true});
