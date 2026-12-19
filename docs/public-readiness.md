@@ -12,3 +12,5 @@ Prepared on 20 December 2026. This independent desktop-only history contains the
 - Future signed releases are published from the private distribution repository. A source push here runs source checks only.
 
 Runtime and format limits remain those in README.md and SECURITY.md. The privacy and compatibility text does not promise complete Microsoft Office fidelity, universal OS support or a vulnerability-free application.
+
+The first release from this clean source layout is 0.1.2. Its corresponding source archive contains this desktop project only.
