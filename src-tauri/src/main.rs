@@ -257,6 +257,11 @@ fn close_document(id: String, state: tauri::State<Documents>) -> Result<(), Stri
 }
 #[tauri::command]
 fn confirm_discard(name: Option<String>, language: Option<String>) -> bool {
+    #[cfg(debug_assertions)]
+    if std::env::var_os("BRIX_OFFICE_NATIVE_SMOKE").is_some()
+      && std::env::var_os("BRIX_OFFICE_TABS_SMOKE").is_some()
+      && std::env::var("BRIX_OFFICE_NATIVE_DISCARD").as_deref()==Ok("deny") {return false;}
+
     let english=language.as_deref()==Some("en");
     let message = match name {
         Some(name) if english=>format!("Discard unsaved changes in {name}?"),
@@ -312,13 +317,17 @@ fn main() {
           #[cfg(target_os="macos")]
           { let handle=app.handle().clone(); app.listen("native-snapshot",move |_| { if let Some(window)=handle.get_webview_window("main") { let _=window.with_webview(|view|unsafe{brix_debug_snapshot(view.inner() as *mut std::ffi::c_void)}); } }); } }
 
+        let width=1180.0;
+        #[cfg(debug_assertions)]
+        let width=if std::env::var_os("BRIX_OFFICE_TABS_SMOKE").is_some() && std::env::var("BRIX_OFFICE_TAB_TEST_WIDTH").as_deref()==Ok("720"){720.0}else{width};
         let window = WebviewWindowBuilder::new(app,"main",WebviewUrl::App("index.html".into()))
-          .title("Brix Office").inner_size(1180.0,800.0).min_inner_size(720.0,480.0)
+          .title("Brix Office").inner_size(width,800.0).min_inner_size(720.0,480.0)
           .on_page_load(|webview,payload| {
             #[cfg(debug_assertions)]
             if std::env::var_os("BRIX_OFFICE_NATIVE_SMOKE").is_some() && matches!(payload.event(),tauri::webview::PageLoadEvent::Finished) {
                 eprintln!("OFFICE_NATIVE_TEST page finished");
-                let _=webview.eval(include_str!("../../tests/native-smoke.js"));
+                let script=if std::env::var_os("BRIX_OFFICE_TABS_SMOKE").is_some(){include_str!("../../tests/native-tabs.js")}else{include_str!("../../tests/native-smoke.js")};
+                let _=webview.eval(script);
             }
             #[cfg(not(debug_assertions))]
             let _=(webview,payload);

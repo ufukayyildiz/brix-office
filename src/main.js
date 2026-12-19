@@ -2,9 +2,12 @@ import {invoke} from '@tauri-apps/api/core';
 import {listen} from '@tauri-apps/api/event';
 import {messages,normalizeLanguage} from './i18n.js';
 import './style.css';
+import {createDocumentTabs} from './document-tabs.js';
 const $=id=>document.getElementById(id),documents=new Map();
 const native=Boolean(window.__TAURI_INTERNALS__);
 let active,saving=false,engine;
+const closing=new Set();
+const tabs=createDocumentTabs($('tabs'),{onSelect:select,onClose:id=>closeDocument(id).catch(error=>status(String(error)))});
 let language=normalizeLanguage(localStorage.getItem('brix-office-language')||navigator.language.split('-')[0]);
 const t=key=>messages[language][key];
 function status(message){$('status').textContent=message;}
@@ -18,16 +21,11 @@ function applyLanguage(){
 }
 function render(){
  $('welcome').hidden=documents.size>0;
- $('tabs').replaceChildren(...[...documents.values()].map(doc=>{
-  const tab=document.createElement('div');tab.className='tab';tab.setAttribute('role','tab');tab.setAttribute('aria-selected',String(doc.id===active));
-  const label=document.createElement('button');label.textContent=`${doc.dirty?'• ':''}${doc.name}`;label.title=doc.name;label.onclick=()=>select(doc.id);
-  const close=document.createElement('button');close.className='close';close.textContent='×';close.ariaLabel=`${doc.name} ${t('close')}`;close.onclick=()=>closeDocument(doc.id).catch(error=>status(String(error)));
-  tab.append(label,close);return tab;
- }));
- for(const doc of documents.values())doc.element.hidden=doc.id!==active;
+ tabs.render(documents,active,{saving,closing,t});
+ for(const doc of documents.values())doc.panel.hidden=doc.id!==active;
  const doc=documents.get(active);$('save').disabled=$('save-as').disabled=!doc?.ready||doc?.unsupported||saving;
 }
-function select(id){active=id;render();window.dispatchEvent(new Event('resize'));}
+function select(id){if(!documents.has(id))return;active=id;render();tabs.reveal(id);window.dispatchEvent(new Event('resize'));}
 function changed(doc){if(!doc.ready)return;doc.revision++;doc.dirty=true;render();}
 async function officeEngine(){return engine??=import('bymoffice');}
 async function create(kind){
@@ -43,7 +41,8 @@ async function attach(info,data,kind){
  const extension=info.name.split('.').pop().toLowerCase(),text=['txt','md'].includes(extension);
  const doc={...info,text,ready:false,revision:0,dirty:false};
  doc.element=document.createElement(text?'textarea':'section');doc.element.className=`document ${text?'text-editor':'office-document'}`;
- documents.set(doc.id,doc);$('workspace').append(doc.element);select(doc.id);status(t('loading'));
+ doc.panel=document.createElement('section');doc.panel.className='document-panel';doc.panel.id=`document-${doc.id}`;doc.panel.setAttribute('role','tabpanel');doc.panel.setAttribute('aria-labelledby',`tab-${doc.id}`);doc.panel.append(doc.element);
+ documents.set(doc.id,doc);$('workspace').append(doc.panel);select(doc.id);status(t('loading'));
  try{
   if(text){
    doc.element.ariaLabel=doc.name;doc.element.spellcheck=false;
@@ -60,7 +59,7 @@ async function attach(info,data,kind){
    doc.unsupported=['doc','xls','rtf'].includes(doc.office.file.format)&&!doc.converted;loading.remove();
   }
   doc.ready=true;render();status(doc.unsupported?t('readOnly'):doc.converted?t('legacy'):t('ready'));
- }catch(error){doc.office?.destroy();documents.delete(doc.id);doc.element.remove();await invoke('close_document',{id:doc.id});if(active===doc.id)active=[...documents.keys()].at(-1);render();status(String(error));}
+ }catch(error){doc.office?.destroy();documents.delete(doc.id);doc.panel.remove();await invoke('close_document',{id:doc.id});if(active===doc.id)active=[...documents.keys()].at(-1);render();status(String(error));}
 }
 function textBytes(doc){
  const value=doc.element.value;
@@ -84,11 +83,24 @@ async function save(saveAs=false,id=active,provided){
  }catch(error){status(String(error));}finally{saving=false;render();}
 }
 async function closeDocument(id){
- const doc=documents.get(id);if(!doc)return;
+ const doc=documents.get(id);if(!doc||closing.has(id))return;
  if(saving||!doc.ready)return status(t('busy'));
- if(doc.dirty&&!await invoke('confirm_discard',{name:doc.name,language}))return;
- doc.office?.destroy();doc.element.remove();documents.delete(id);await invoke('close_document',{id});
- if(active===id)active=[...documents.keys()].at(-1);render();
+ const previousFocus=document.activeElement;
+ const restoreFocus=tabs.focusedWithin(id),editorFocus=doc.panel.contains(previousFocus);
+ closing.add(id);render();
+ let closed=false;
+ try{
+  if(doc.dirty&&!await invoke('confirm_discard',{name:doc.name,language}))return;
+  await invoke('close_document',{id});
+  const order=[...documents.keys()],index=order.indexOf(id),next=order[index+1]||order[index-1];
+  doc.office?.destroy();doc.panel.remove();documents.delete(id);closed=true;
+  if(active===id)active=next;
+ }finally{
+  closing.delete(id);render();
+  if(closed){tabs.reveal(active);if(restoreFocus||editorFocus)tabs.focus(active);window.dispatchEvent(new Event('resize'));}
+  else if(restoreFocus)tabs.focusClose(id);
+  else if(editorFocus)previousFocus?.focus({preventScroll:true});
+ }
 }
 $('open').onclick=open;$('welcome-open').onclick=open;
 for(const [id,kind]of [['new-writer','writer'],['new-calc','calc'],['new-text','text']])$(id).onclick=()=>create(kind);
@@ -106,5 +118,5 @@ if(native){
  invoke('app_version').then(version=>$('version').textContent=`v${version}`).catch(error=>status(String(error)));
  listen('request-close',async()=>{if(saving||[...documents.values()].some(doc=>!doc.ready))return status(t('busy'));if([...documents.values()].some(doc=>doc.dirty)&&!await invoke('confirm_discard',{name:null,language}))return;for(const doc of documents.values())doc.office?.destroy();await invoke('quit_application');});
 }
-if(import.meta.env.VITE_NATIVE_SMOKE==='1')globalThis.__BRIX_TEST__={documents,create,save,select,closeDocument,applyLanguage,get language(){return language;},get active(){return active;}};
+if(import.meta.env.VITE_NATIVE_SMOKE==='1')globalThis.__BRIX_TEST__={documents,create,save,select,closeDocument,applyLanguage,render,get language(){return language;},get active(){return active;}};
 applyLanguage();status(t('ready'));
