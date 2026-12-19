@@ -1,0 +1,82 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Brix Office",
+  "version": "0.1.1",
+  "identifier": "com.brix.office",
+  "build": {
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "capabilities": [
+        {
+          "identifier": "office-local",
+          "windows": [
+            "main"
+          ],
+          "permissions": [
+            "core:default",
+            "allow-open-document",
+            "allow-new-document",
+            "allow-read-document",
+            "allow-choose-save",
+            "allow-save-document",
+            "allow-close-document",
+            "allow-confirm-discard",
+            "allow-take-opened-documents",
+            "allow-quit-application",
+            "allow-check-updates",
+            "allow-app-version"
+          ]
+        }
+      ],
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "app"
+    ],
+    "icon": [
+      "icons/icon.icns",
+      "icons/icon.ico",
+      "icons/128x128.png"
+    ],
+    "shortDescription": "Yerel belge, tablo ve metin d\u00fczenleyici",
+    "macOS": {
+      "minimumSystemVersion": "13.0",
+      "infoPlist": "Info.plist",
+      "signingIdentity": "-",
+      "entitlements": "Entitlements.plist",
+      "frameworks": [
+        "../vendor/sparkle/Sparkle.framework"
+      ]
+    },
+    "fileAssociations": [
+      {
+        "ext": [
+          "doc",
+          "docx",
+          "docm",
+          "dot",
+          "dotx",
+          "dotm",
+          "rtf",
+          "xls",
+          "xlsx",
+          "xlsm",
+          "xlt",
+          "xltx",
+          "xltm",
+          "txt",
+          "md"
+        ],
+        "name": "Office Document",
+        "role": "Editor"
+      }
+    ]
+  }
+}

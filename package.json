@@ -1,0 +1,31 @@
+{
+  "name": "brix-office",
+  "version": "0.1.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 1421 --strictPort",
+    "build": "vite build",
+    "tauri": "tauri",
+    "app:build": "node scripts/build-desktop.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:native": "cargo test --locked --manifest-path src-tauri/Cargo.toml",
+    "test:mac": "node scripts/test-macos.mjs",
+    "macos:updater:prepare": "node scripts/prepare-macos-updater.mjs"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.0.0",
+    "bymoffice": "0.1.2"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.0.0",
+    "vite": "^6.0.0",
+    "docx": "9.16.2",
+    "mammoth": "1.13.1",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "license": "AGPL-3.0-only",
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

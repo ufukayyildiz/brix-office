@@ -1,0 +1,110 @@
+import {invoke} from '@tauri-apps/api/core';
+import {listen} from '@tauri-apps/api/event';
+import {messages,normalizeLanguage} from './i18n.js';
+import './style.css';
+const $=id=>document.getElementById(id),documents=new Map();
+const native=Boolean(window.__TAURI_INTERNALS__);
+let active,saving=false,engine;
+let language=normalizeLanguage(localStorage.getItem('brix-office-language')||navigator.language.split('-')[0]);
+const t=key=>messages[language][key];
+function status(message){$('status').textContent=message;}
+function applyLanguage(){
+ document.documentElement.lang=language;
+ for(const node of document.querySelectorAll('[data-i18n]'))node.textContent=t(node.dataset.i18n);
+ $('settings-button').title=$('settings-button').ariaLabel=t('settings');
+ $('settings-close').ariaLabel=t('close');$('tabs').ariaLabel=t('documents');$('language').value=language;
+ for(const doc of documents.values())if(doc.office)(doc.office.editor||doc.office.view).setLocale(language);
+ render();
+}
+function render(){
+ $('welcome').hidden=documents.size>0;
+ $('tabs').replaceChildren(...[...documents.values()].map(doc=>{
+  const tab=document.createElement('div');tab.className='tab';tab.setAttribute('role','tab');tab.setAttribute('aria-selected',String(doc.id===active));
+  const label=document.createElement('button');label.textContent=`${doc.dirty?'• ':''}${doc.name}`;label.title=doc.name;label.onclick=()=>select(doc.id);
+  const close=document.createElement('button');close.className='close';close.textContent='×';close.ariaLabel=`${doc.name} ${t('close')}`;close.onclick=()=>closeDocument(doc.id).catch(error=>status(String(error)));
+  tab.append(label,close);return tab;
+ }));
+ for(const doc of documents.values())doc.element.hidden=doc.id!==active;
+ const doc=documents.get(active);$('save').disabled=$('save-as').disabled=!doc?.ready||doc?.unsupported||saving;
+}
+function select(id){active=id;render();window.dispatchEvent(new Event('resize'));}
+function changed(doc){if(!doc.ready)return;doc.revision++;doc.dirty=true;render();}
+async function officeEngine(){return engine??=import('bymoffice');}
+async function create(kind){
+ if(!native)return status(t('desktop'));
+ try{const info=await invoke('new_document',{kind,language});await attach(info,null,kind);$('new-menu').open=false;}catch(error){status(String(error));}
+}
+async function open(){
+ if(!native)return status(t('desktop'));
+ try{const info=await invoke('open_document',{language});if(info)await attach(info,await invoke('read_document',{id:info.id}));}catch(error){status(String(error));}
+}
+async function attach(info,data,kind){
+ if(documents.has(info.id))return select(info.id);
+ const extension=info.name.split('.').pop().toLowerCase(),text=['txt','md'].includes(extension);
+ const doc={...info,text,ready:false,revision:0,dirty:false};
+ doc.element=document.createElement(text?'textarea':'section');doc.element.className=`document ${text?'text-editor':'office-document'}`;
+ documents.set(doc.id,doc);$('workspace').append(doc.element);select(doc.id);status(t('loading'));
+ try{
+  if(text){
+   doc.element.ariaLabel=doc.name;doc.element.spellcheck=false;
+   const bytes=data?new Uint8Array(data):new Uint8Array();
+   doc.encoding=bytes[0]===255&&bytes[1]===254?'utf-16le':bytes[0]===254&&bytes[1]===255?'utf-16be':'utf-8';
+   doc.bom=doc.encoding==='utf-8'&&bytes[0]===239&&bytes[1]===187&&bytes[2]===191;
+   doc.element.value=new TextDecoder(doc.encoding,{fatal:true}).decode(bytes);doc.element.oninput=()=>changed(doc);
+  }else{
+   const loading=document.createElement('div');loading.className='loading';loading.textContent=t('loading');doc.element.append(loading);
+   const api=await officeEngine();const bytes=data?new Uint8Array(data):await api.createBlank(kind==='calc'?'xlsx':'docx',{locale:language});
+   const container=document.createElement('div');container.className='office-container';doc.element.append(container);
+   doc.office=await api.mount(container,{file:bytes,fileName:doc.name,locale:language,fontsUrl:new URL('fonts/',location.href).href,convert:true,toolbar:true,onLinkClick:()=>false,onDocumentChange:()=>changed(doc),onChange:()=>changed(doc),onNotice:notice=>status(notice.message),onSave:bytes=>save(false,doc.id,bytes),onError:error=>status(String(error))});
+   doc.converted=doc.office.conversion;
+   doc.unsupported=['doc','xls','rtf'].includes(doc.office.file.format)&&!doc.converted;loading.remove();
+  }
+  doc.ready=true;render();status(doc.unsupported?t('readOnly'):doc.converted?t('legacy'):t('ready'));
+ }catch(error){doc.office?.destroy();documents.delete(doc.id);doc.element.remove();await invoke('close_document',{id:doc.id});if(active===doc.id)active=[...documents.keys()].at(-1);render();status(String(error));}
+}
+function textBytes(doc){
+ const value=doc.element.value;
+ if(doc.encoding==='utf-8'){const bytes=new TextEncoder().encode(value);if(!doc.bom)return bytes;const result=new Uint8Array(bytes.length+3);result.set([239,187,191]);result.set(bytes,3);return result;}
+ const bytes=new Uint8Array(2+value.length*2),view=new DataView(bytes.buffer),little=doc.encoding==='utf-16le';view.setUint16(0,0xfeff,little);
+ for(let i=0;i<value.length;i++)view.setUint16(2+i*2,value.charCodeAt(i),little);return bytes;
+}
+async function save(saveAs=false,id=active,provided){
+ const doc=documents.get(id);if(!doc?.ready||doc.unsupported||saving)return;
+ saving=true;render();
+ try{
+  const target=await invoke('choose_save',{id,saveAs,language,outputExtension:doc.converted?.to});if(!target){status(t('cancel'));return;}
+  const extension=target.name.split('.').pop().toLowerCase();
+  const allowed=doc.text?['txt','md']:doc.office.kind==='document'?['docx','docm','dotx','dotm']:['xlsx','xlsm','xltx','xltm'];
+  if(!allowed.includes(extension))throw Error(`${t('saveFormat')}: ${allowed.join(', ')}`);
+  const revision=doc.revision;
+  const data=provided??(doc.text?textBytes(doc):await doc.office.save());
+  const result=await invoke('save_document',{id,data:Array.from(data)});
+  doc.name=result.name;doc.dirty=doc.revision!==revision;doc.converted=undefined;
+  status(doc.dirty?t('newChanges'):t('saved'));
+ }catch(error){status(String(error));}finally{saving=false;render();}
+}
+async function closeDocument(id){
+ const doc=documents.get(id);if(!doc)return;
+ if(saving||!doc.ready)return status(t('busy'));
+ if(doc.dirty&&!await invoke('confirm_discard',{name:doc.name,language}))return;
+ doc.office?.destroy();doc.element.remove();documents.delete(id);await invoke('close_document',{id});
+ if(active===id)active=[...documents.keys()].at(-1);render();
+}
+$('open').onclick=open;$('welcome-open').onclick=open;
+for(const [id,kind]of [['new-writer','writer'],['new-calc','calc'],['new-text','text']])$(id).onclick=()=>create(kind);
+for(const button of document.querySelectorAll('[data-create]'))button.onclick=()=>create(button.dataset.create);
+$('save').onclick=()=>save();$('save-as').onclick=()=>save(true);
+$('settings-button').onclick=()=>$('settings').showModal();$('settings-close').onclick=()=>$('settings').close();
+$('check-updates').onclick=async()=>{try{await invoke('check_updates');$('update-state').textContent=t('checking');}catch(error){$('update-state').textContent=String(error);}};
+$('license-details').ontoggle=async()=>{try{if($('license-details').open&&!$('license-text').textContent){const response=await fetch(new URL('licenses/NOTICE.txt',location.href));if(!response.ok)throw Error(t('failed'));$('license-text').textContent=await response.text();}}catch(error){$('license-text').textContent=String(error);}};
+$('language').onchange=()=>{language=normalizeLanguage($('language').value);localStorage.setItem('brix-office-language',language);applyLanguage();status(t('ready'));};
+document.addEventListener('keydown',event=>{if(!(event.metaKey||event.ctrlKey))return;const key=event.key.toLowerCase();if(key==='s'){event.preventDefault();event.stopImmediatePropagation();save(event.shiftKey);}if(key==='o'){event.preventDefault();event.stopImmediatePropagation();open();}},true);
+if(native){
+ let draining=false;
+ const drain=async()=>{if(draining)return;draining=true;try{while(true){const batch=await invoke('take_opened_documents');if(!batch.length)break;for(const info of batch)await attach(info,await invoke('read_document',{id:info.id}));}}catch(error){status(String(error));}finally{draining=false;}};
+ listen('documents-opened',drain).then(drain).catch(error=>status(String(error)));
+ invoke('app_version').then(version=>$('version').textContent=`v${version}`).catch(error=>status(String(error)));
+ listen('request-close',async()=>{if(saving||[...documents.values()].some(doc=>!doc.ready))return status(t('busy'));if([...documents.values()].some(doc=>doc.dirty)&&!await invoke('confirm_discard',{name:null,language}))return;for(const doc of documents.values())doc.office?.destroy();await invoke('quit_application');});
+}
+if(import.meta.env.VITE_NATIVE_SMOKE==='1')globalThis.__BRIX_TEST__={documents,create,save,select,closeDocument,applyLanguage,get language(){return language;},get active(){return active;}};
+applyLanguage();status(t('ready'));

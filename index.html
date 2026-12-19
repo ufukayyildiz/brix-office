@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="tr">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Brix Office</title></head>
+<body>
+<header class="appbar">
+  <div class="brand"><b>b<span>·</span></b><span>Brix <strong>Office</strong></span></div>
+  <div class="app-actions"><details id="new-menu"><summary data-i18n="new">＋ Yeni</summary><div class="new-options"><button id="new-writer"><span data-i18n="document">Belge</span><small>Word</small></button><button id="new-calc"><span data-i18n="spreadsheet">Tablo</span><small>Excel</small></button><button id="new-text"><span data-i18n="text">Metin</span><small>TXT / MD</small></button></div></details><button id="open"><span data-i18n="open">Dosya aç</span><kbd>⌘O</kbd></button></div>
+  <div class="save-actions"><button id="save-as" disabled data-i18n="saveAs">Farklı kaydet</button><button id="save" class="primary" disabled><span data-i18n="save">Kaydet</span><kbd>⌘S</kbd></button><button id="settings-button" class="icon-button" aria-label="Ayarlar" title="Ayarlar">⚙</button></div>
+</header>
+<div id="tabs" role="tablist" aria-label="Belgeler"></div>
+<main id="workspace"><section id="welcome">
+  <span class="eyebrow" data-i18n="eyebrow">DAHA AZI, TAM KARARINDA.</span><h1><span data-i18n="headline1">Bir dosya aç.</span><br><span data-i18n="headline2">İşine devam et.</span></h1>
+  <p><span data-i18n="intro1">Belgelerin, tabloların ve notların.</span><br><span data-i18n="intro2">Hepsi bu cihazda, tek bir yerde.</span></p>
+  <div class="create-cards">
+    <button data-create="writer" class="create-card"><span class="file-icon word">W</span><strong data-i18n="newDocument">Yeni belge</strong><span data-i18n="documentHint">Yaz, biçimlendir, kaydet.</span><span class="card-format">DOCX <b>↗</b></span></button>
+    <button data-create="calc" class="create-card"><span class="file-icon sheet">X</span><strong data-i18n="newSpreadsheet">Yeni tablo</strong><span data-i18n="spreadsheetHint">Verilerini düzenle, hesapla.</span><span class="card-format">XLSX <b>↗</b></span></button>
+    <button data-create="text" class="create-card"><span class="file-icon text">T</span><strong data-i18n="newNote">Yeni not</strong><span data-i18n="noteHint">Sadece sen ve kelimelerin.</span><span class="card-format">TXT · MD <b>↗</b></span></button>
+  </div><button id="welcome-open" class="welcome-open"><span data-i18n="chooseFile">Bir dosya seç</span> ↗</button><p class="welcome-hint" data-i18n="formats">Word ve Excel dosyalarını da açabilirsin.</p>
+</section></main>
+<footer><span id="status" role="status">Hazır</span><span class="local-status"><i></i><span data-i18n="local">Yerel çalışma</span></span></footer>
+<dialog id="settings"><button id="settings-close" class="dialog-close icon-button" aria-label="Kapat">×</button><span class="eyebrow">BRIX OFFICE</span><h2 data-i18n="settingsTitle">Az şey. İyi yapılmış.</h2><p data-i18n="privacy">Word, Excel ve metin düzenleme. Dosyaların bu cihazda kalır.</p>
+  <div class="settings-row"><label for="language" data-i18n="language">Arayüz dili</label><select id="language"><option value="tr">Türkçe</option><option value="en">English</option></select></div>
+  <div class="settings-row"><span data-i18n="version">Uygulama sürümü</span><span id="version"></span></div>
+  <button id="check-updates" data-i18n="checkUpdates">Güncellemeleri denetle</button><p id="update-state" role="status"></p><p class="muted" data-i18n="updateHint">Uygulama açıkken 12 saatte bir denetlenir. Güncelleme uygulama içinde indirilir.</p>
+  <p class="muted" data-i18n="compatibility">Eski DOC, RTF ve XLS dosyaları yeni DOCX/XLSX kopyasına dönüştürülür. Karmaşık biçimler değişebilir. Makrolar çalıştırılmaz.</p>
+  <details id="license-details"><summary data-i18n="licenses">Açık kaynak lisansları</summary><pre id="license-text"></pre></details>
+</dialog>
+<script type="module" src="/src/main.js"></script>
+</body></html>

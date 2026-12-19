@@ -1,0 +1,14 @@
+Brix Office — modern edition. Host application: GNU AGPL v3.
+
+BYM Office 0.1.2 — Copyright (c) 2026 BYM Office contributors. MIT License. Source: https://github.com/busrayesilyurtmehmetoglu/bymoffice
+
+Tauri / tauri-apps: MIT OR Apache-2.0. Source: https://github.com/tauri-apps/tauri
+
+Sparkle 2.10.1 — Sparkle Project contributors. Included Sparkle-LICENSE.txt. Source: https://github.com/sparkle-project/Sparkle/releases/tag/2.10.1
+
+Fonts: TeX Gyre Bonum, GUST e-foundry, GUST Font License. Distributed unchanged; complete notices included in fonts/tex-gyre-bonum/.
+
+The Word and Excel engine runs on this device. No document upload or external editing service is configured.
+
+Corresponding source for the distributed application and build instructions:
+https://brix-office-updates.devfox.workers.dev/sources/0.1.1

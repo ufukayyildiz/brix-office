@@ -1,0 +1,3 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {messages,normalizeLanguage} from '../src/i18n.js';import {readFile} from 'node:fs/promises';
+test('Every visible interface label exists in both languages',async()=>{const html=await readFile(new URL('../index.html',import.meta.url),'utf8');for(const [,key]of html.matchAll(/data-i18n="([^"]+)"/g))for(const language of ['tr','en'])assert.ok(messages[language][key],language+': '+key);assert.deepEqual(Object.keys(messages.tr).sort(),Object.keys(messages.en).sort());});
+test('Unrecognized language cannot break rendering',()=>{assert.equal(normalizeLanguage('de'),'en');assert.equal(normalizeLanguage('tr'),'tr');});

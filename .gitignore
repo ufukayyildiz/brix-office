@@ -1,0 +1,17 @@
+node_modules
+dist/
+.build-target/
+src-tauri/target
+src-tauri/gen/
+vendor
+.wrangler/
+.env*
+*.log
+.DS_Store
+.dev.vars*
+*.p12
+*.p8
+*.pem
+*.key
+*.ed25519
+*.private-key
