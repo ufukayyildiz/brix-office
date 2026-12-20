@@ -14,9 +14,9 @@ Bir dosya aç, düzenle ve cihazına kaydet. Tauri 2, Rust ve BYM Office ile gel
 - TXT ve Markdown; UTF-8, UTF-8 BOM ve BOM içeren UTF-16 kodlamasını koruma.
 - Sekmeler, Kaydet/Farklı kaydet ve klavye kısayolları.
 - Hesap veya belge yüklemesi gerekmeden cihazda çalışma.
-- Uygulama içinden indirilen imzalı güncellemeler; uygulama açıkken 12 saatte bir kontrol.
+- Uygulama içinden indirilen imzalı güncellemeler; açılışta ve uygulama açıkken 12 saatte bir otomatik kontrol.
 
-Doğrulanan dağıtım **macOS 13 ve üzeri Apple Silicon Mac** içindir. DMG, Developer ID imzalı ve Apple noter onaylıdır. İlk kurulumda uygulamayı Uygulamalar’a taşı. Sonraki güncellemeler uygulama içinde indirilir ve normalde kapanışta kurulur. Intel, Windows ve Linux indirmeleri henüz açık değildir; Mac App Store sürümü yayımlanmadı.
+Doğrulanan dağıtım **macOS 13 ve üzeri Apple Silicon Mac** içindir. DMG, Developer ID imzalı ve Apple noter onaylıdır. İlk kurulumda uygulamayı Uygulamalar’a taşı. Sonraki güncellemeler uygulama içinde otomatik indirilir. Belge açık değilse kurulur ve uygulama yeniden açılır. Belgeler açıksa bekler; normal kapanışta da kurulur. Kaydedilmemiş çalışmalar otomatik kapatılmaz. Intel, Windows ve Linux indirmeleri henüz açık değildir; Mac App Store sürümü yayımlanmadı.
 
 **Özgün dosyalarını sakla.** Eski dosya dönüşümünde biçim ve gelişmiş özellikler değişebilir. Her Microsoft Office özelliği için kusursuz uyumluluk garantisi yoktur. Makrolar çalıştırılmaz. ODT, ODS ve XLSB desteklenmez. Dosya sınırı 128 MB’dir; kaydedilmemiş belgeler için otomatik kurtarma yoktur.
 

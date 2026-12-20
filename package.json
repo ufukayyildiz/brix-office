@@ -1,6 +1,6 @@
 {
   "name": "brix-office",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,7 +12,8 @@
     "test:native": "cargo test --locked --manifest-path src-tauri/Cargo.toml",
     "test:mac": "node scripts/test-macos.mjs",
     "macos:updater:prepare": "node scripts/prepare-macos-updater.mjs",
-    "test:mac:tabs": "node scripts/test-macos-tabs.mjs"
+    "test:mac:tabs": "node scripts/test-macos-tabs.mjs",
+    "test:mac:updates": "node scripts/test-macos-updates.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.0.0",

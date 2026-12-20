@@ -27,7 +27,7 @@
    list.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));assert(list.hidden&&document.activeElement===more,'Escape did not close/focus the arrow');
    const initialCount=bar.querySelectorAll('[data-command]').length;
    // Simulate both layout extremes in the native WebView, then restore actual window width.
-   const editor=bar.parentElement;editor.style.width='520px';await new Promise(r=>setTimeout(r,150));
+   const editor=bar.parentElement,originalWidth=editor.style.width;editor.style.width='520px';await wait(()=>Math.round(bar.getBoundingClientRect().width)===520&&list.querySelector('[data-command="alignRight"]'),'narrow toolbar');
    more.click();const align=list.querySelector('[data-command="alignRight"]');assert(align&&!align.disabled,'Expected alignment tool in overflow');
    align.click();await wait(()=>align.getAttribute('aria-pressed')==='true','alignment '+doc.office.kind);assert(list.hidden,'Tool command did not close list');assert(doc.dirty,'Overflow command did not reach the real document');
    more.click();const popup=list.querySelector('[data-command="textColor"]');
@@ -35,10 +35,10 @@
    const palette=doc.element.querySelector('.bym-popover');assert(palette.getBoundingClientRect().right<=innerWidth+1,'Color submenu is offscreen');
    palette.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
    list.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
-   editor.style.width='280px';await new Promise(r=>setTimeout(r,150));more.click();
+   editor.style.width='280px';await wait(()=>Math.round(bar.getBoundingClientRect().width)===280&&list.querySelector('.bym-tb-size'),'small toolbar');more.click();
    const size=list.querySelector('.bym-tb-size');assert(size,'Font size list is not accessible in overflow');const revision=doc.revision;size.value='18';size.dispatchEvent(new Event('change',{bubbles:true}));await wait(()=>doc.revision>revision,'size change '+doc.office.kind);assert(list.hidden,'Changing a select did not close the list');
-   editor.style.width='2500px';await new Promise(r=>setTimeout(r,150));assert(more.hidden&&list.children.length===0,'Tools did not return to the row after widening');
-   editor.style.width='';await new Promise(r=>setTimeout(r,150));assert(!more.hidden,'Arrow did not return after narrowing');
+   editor.style.width='2500px';await wait(()=>more.hidden&&list.children.length===0,'wide toolbar');assert(more.hidden&&list.children.length===0,'Tools did not return to the row after widening');
+   editor.style.width=originalWidth;await wait(()=>!more.hidden,'restored toolbar');assert(!more.hidden,'Arrow did not return after narrowing');
    assert(bar.querySelectorAll('[data-command]').length===initialCount,'Resize duplicated or lost engine controls');
    more.click();document.querySelector('#status').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));assert(list.hidden,'Outside click did not close tools');
    await report('TOOLBAR OVERFLOW, COMMAND, SUBMENU, RESIZE AND KEYBOARD PASS '+doc.office.kind+' '+innerWidth);

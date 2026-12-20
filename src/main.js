@@ -6,7 +6,7 @@ import {createDocumentTabs} from './document-tabs.js';
 import {adaptToolbar} from './toolbar-overflow.js';
 const $=id=>document.getElementById(id),documents=new Map();
 const native=Boolean(window.__TAURI_INTERNALS__);
-let active,saving=false,engine;
+let active,saving=false,engine,lastUpdateIdle;
 const closing=new Set();
 const tabs=createDocumentTabs($('tabs'),{onSelect:select,onClose:id=>closeDocument(id).catch(error=>status(String(error)))});
 let language=normalizeLanguage(localStorage.getItem('brix-office-language')||navigator.language.split('-')[0]);
@@ -24,6 +24,7 @@ function render(){
  $('welcome').hidden=documents.size>0;
  tabs.render(documents,active,{saving,closing,t});
  for(const doc of documents.values()){doc.panel.hidden=doc.id!==active;if(doc.panel.hidden)doc.toolbar?.close();}
+ const idle=documents.size===0&&!saving&&closing.size===0;if(native&&idle!==lastUpdateIdle){lastUpdateIdle=idle;invoke('set_update_idle',{idle}).catch(error=>status(String(error)));}
  const doc=documents.get(active);$('save').disabled=$('save-as').disabled=!doc?.ready||doc?.unsupported||saving;
 }
 function select(id){if(!documents.has(id))return;const tabFocus=$('tabs').contains(document.activeElement);active=id;render();tabs.reveal(id);if(tabFocus)tabs.focus(id);window.dispatchEvent(new Event('resize'));}
@@ -108,10 +109,12 @@ $('open').onclick=open;$('welcome-open').onclick=open;
 for(const [id,kind]of [['new-writer','writer'],['new-calc','calc'],['new-text','text']])$(id).onclick=()=>create(kind);
 for(const button of document.querySelectorAll('[data-create]'))button.onclick=()=>create(button.dataset.create);
 $('save').onclick=()=>save();$('save-as').onclick=()=>save(true);
-$('settings-button').onclick=()=>$('settings').showModal();$('settings-close').onclick=()=>$('settings').close();
+async function refreshUpdateState(){if(!native)return;try{const state=await invoke('update_status');$('update-state').textContent=t(state);}catch(error){$('update-state').textContent=String(error);}}
+$('settings-button').onclick=()=>{$('settings').showModal();refreshUpdateState();};$('settings-close').onclick=()=>$('settings').close();
 $('check-updates').onclick=async()=>{try{await invoke('check_updates');$('update-state').textContent=t('checking');}catch(error){$('update-state').textContent=String(error);}};
 $('license-details').ontoggle=async()=>{try{if($('license-details').open&&!$('license-text').textContent){const response=await fetch(new URL('licenses/NOTICE.txt',location.href));if(!response.ok)throw Error(t('failed'));$('license-text').textContent=await response.text();}}catch(error){$('license-text').textContent=String(error);}};
-$('language').onchange=()=>{language=normalizeLanguage($('language').value);localStorage.setItem('brix-office-language',language);applyLanguage();status(t('ready'));};
+$('language').onchange=()=>{language=normalizeLanguage($('language').value);localStorage.setItem('brix-office-language',language);setInterval(()=>{if($('settings').open)refreshUpdateState();},3000);
+applyLanguage();status(t('ready'));};
 document.addEventListener('keydown',event=>{if(!(event.metaKey||event.ctrlKey))return;const key=event.key.toLowerCase();if(key==='s'){event.preventDefault();event.stopImmediatePropagation();save(event.shiftKey);}if(key==='o'){event.preventDefault();event.stopImmediatePropagation();open();}},true);
 if(native){
  let draining=false;
@@ -121,4 +124,5 @@ if(native){
  listen('request-close',async()=>{if(saving||[...documents.values()].some(doc=>!doc.ready))return status(t('busy'));if([...documents.values()].some(doc=>doc.dirty)&&!await invoke('confirm_discard',{name:null,language}))return;for(const doc of documents.values()){doc.toolbar?.destroy();doc.office?.destroy();}await invoke('quit_application');});
 }
 if(import.meta.env.VITE_NATIVE_SMOKE==='1')globalThis.__BRIX_TEST__={documents,create,save,select,closeDocument,applyLanguage,render,get language(){return language;},get active(){return active;}};
+setInterval(()=>{if($('settings').open)refreshUpdateState();},3000);
 applyLanguage();status(t('ready'));

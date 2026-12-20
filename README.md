@@ -16,7 +16,7 @@ Open a file, make your changes and save it locally. Brix Office combines Tauri 2
 - **Text:** edit TXT and Markdown, preserving UTF-8, UTF-8 BOM and BOM-marked UTF-16 encodings.
 - **Stay organized:** work in document tabs, use Save/Save as and standard keyboard shortcuts.
 - **Stay local:** no account, document upload, remote editing service or document-content telemetry.
-- **Stay current:** signed in-app updates, checked every 12 hours while running.
+- **Stay current:** signed in-app updates, checked automatically at launch and every 12 hours while running.
 
 The modern edition does not bundle Chromium, Node.js or the LibreOffice WebAssembly runtime. No RAM, battery or performance comparison with other office suites is claimed.
 
@@ -24,7 +24,7 @@ The modern edition does not bundle Chromium, Node.js or the LibreOffice WebAssem
 
 ## Downloads and compatibility
 
-The download page reads current release metadata from the release service. **macOS 13 or later on Apple Silicon** is the verified distribution. The DMG is Developer ID signed, Apple notarized and stapled. Drag the app into Applications for the first install; subsequent updates download inside the app and normally install when it quits. Save your documents before quitting.
+The download page reads current release metadata from the release service. **macOS 13 or later on Apple Silicon** is the verified distribution. The DMG is Developer ID signed, Apple notarized and stapled. Drag the app into Applications for the first install; subsequent updates download automatically inside the app. With no documents open, the update installs and the app restarts automatically. While documents are open it waits, and also installs on normal quit. Unsaved work is never closed automatically.
 
 Intel Mac, Windows and Linux production downloads are not available yet. Cross-platform source checks do not establish runtime support. A Mac App Store edition has not been published.
 
@@ -51,7 +51,7 @@ VITE_NATIVE_SMOKE=1 npm run app:build -- --debug --bundles app -- --locked
 npm run test:mac
 ```
 
-Native test hooks are debug-only. Production builds reject `VITE_NATIVE_SMOKE=1`. Current verification covers DOCX, DOC, RTF, XLS, XLSX, UTF-8/UTF-16, language switching and creating/closing documents. A separate signed test copy successfully upgraded from 0.1.0 to 0.1.1 through the live update service.
+Native test hooks are debug-only. Production builds reject `VITE_NATIVE_SMOKE=1`. Current verification covers DOCX, DOC, RTF, XLS, XLSX, UTF-8/UTF-16, language switching and creating/closing documents. An isolated signed test copy checks the live service at launch, downloads and stages an update while an unsaved document stays open, then installs and relaunches when that document is closed. `npm run test:mac:updates` exercises this flow without manually checking or quitting.
 
 ## Signing and distribution
 

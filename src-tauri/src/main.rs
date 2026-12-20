@@ -18,6 +18,8 @@ unsafe extern "C" {
     fn brix_debug_snapshot(view:*mut std::ffi::c_void);
     fn brix_updater_start() -> i32;
     fn brix_updater_check() -> i32;
+    fn brix_updater_set_idle(idle:i32);
+    fn brix_updater_status() -> i32;
     fn brix_write_document(
         path: *const std::ffi::c_char,
         data: *const u8,
@@ -304,13 +306,29 @@ fn check_updates() -> Result<String, String> {
     Err("Güncelleyici henüz hazır değil veya başka bir işlem sürüyor.".into())
 }
 #[tauri::command]
+fn set_update_idle(idle:bool, app:tauri::AppHandle, state:tauri::State<Documents>) -> Result<(),String> {
+    let allowed=idle && state.0.lock().map_err(|_| "Belge kilidi açılamadı")?.is_empty();
+    #[cfg(target_os="macos")]
+    app.run_on_main_thread(move ||unsafe{brix_updater_set_idle(i32::from(allowed))}).map_err(|e|e.to_string())?;
+    #[cfg(not(target_os="macos"))]
+    let _=(allowed,app);
+    Ok(())
+}
+#[tauri::command]
+fn update_status() -> &'static str {
+    #[cfg(target_os="macos")]
+    unsafe {return match brix_updater_status(){1=>"autoChecking",2=>"autoDownloading",3=>"autoStaged",4=>"autoCurrent",5=>"autoError",6=>"autoInstalling",_=>"autoUnavailable"};}
+    #[cfg(not(target_os="macos"))]
+    "autoUnavailable"
+}
+#[tauri::command]
 fn app_version(app: tauri::AppHandle) -> String {
     app.package_info().version.to_string()
 }
 
 fn main() {
     tauri::Builder::default().manage(Documents::default()).manage(PendingDocuments::default()).manage(QuitApproved::default())
-      .invoke_handler(tauri::generate_handler![open_document,new_document,read_document,choose_save,save_document,close_document,confirm_discard,take_opened_documents,quit_application,check_updates,app_version])
+      .invoke_handler(tauri::generate_handler![open_document,new_document,read_document,choose_save,save_document,close_document,confirm_discard,take_opened_documents,quit_application,check_updates,set_update_idle,update_status,app_version])
       .setup(|app| {
         #[cfg(debug_assertions)]
         { use tauri::Listener; app.listen("native-smoke",|event| eprintln!("OFFICE_NATIVE_TEST {}",event.payload()));
@@ -326,7 +344,7 @@ fn main() {
             #[cfg(debug_assertions)]
             if std::env::var_os("BRIX_OFFICE_NATIVE_SMOKE").is_some() && matches!(payload.event(),tauri::webview::PageLoadEvent::Finished) {
                 eprintln!("OFFICE_NATIVE_TEST page finished");
-                let script=if std::env::var_os("BRIX_OFFICE_TABS_SMOKE").is_some(){include_str!("../../tests/native-tabs.js")}else{include_str!("../../tests/native-smoke.js")};
+                let script=if std::env::var_os("BRIX_OFFICE_UPDATE_PROBE").is_some(){include_str!("../../tests/native-updates.js")}else if std::env::var_os("BRIX_OFFICE_TABS_SMOKE").is_some(){include_str!("../../tests/native-tabs.js")}else{include_str!("../../tests/native-smoke.js")};
                 let _=webview.eval(script);
             }
             #[cfg(not(debug_assertions))]

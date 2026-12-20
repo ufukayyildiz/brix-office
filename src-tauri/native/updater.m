@@ -1,28 +1,70 @@
 #import <Cocoa/Cocoa.h>
 #import <Sparkle/Sparkle.h>
 #import <Security/Security.h>
+#import <stdatomic.h>
+
+static atomic_int updateState; // 0 unavailable, 1 checking, 2 downloading, 3 staged, 4 current, 5 error, 6 installing
+static BOOL installationIdle = NO;
+static void (^pendingInstallation)(void);
+static BOOL installationRequested = NO;
+static void installWhenIdle(void) {
+    if (!installationIdle || pendingInstallation == nil || installationRequested) return;
+    installationRequested = YES;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (!installationIdle) { installationRequested = NO; return; }
+        atomic_store(&updateState, 6);
+#ifdef BRIX_NATIVE_TEST
+        if(getenv("BRIX_OFFICE_UPDATE_PROBE"))fprintf(stderr,"OFFICE_UPDATE_AUTOMATIC_INSTALL\n");
+#endif
+        pendingInstallation();
+    });
+}
 
 // The standard controller always targets NSBundle.mainBundle. No caller can
 // supply an alternate application, executable, script, or destination path.
 @interface BrixUpdateDelegate : NSObject <SPUUpdaterDelegate>
 @end
 @implementation BrixUpdateDelegate
-#ifdef BRIX_NATIVE_TEST
+- (BOOL)updater:(SPUUpdater *)instance mayPerformUpdateCheck:(SPUUpdateCheck)check error:(NSError * __autoreleasing *)error {
+    atomic_store(&updateState, 1);
+    return YES;
+}
 - (void)updater:(SPUUpdater *)instance didFindValidUpdate:(SUAppcastItem *)item {
+    atomic_store(&updateState, 2);
+#ifdef BRIX_NATIVE_TEST
     if(getenv("BRIX_OFFICE_UPDATE_PROBE"))fprintf(stderr,"OFFICE_UPDATE_FOUND %s\n",item.versionString.UTF8String);
+#endif
 }
 - (void)updater:(SPUUpdater *)instance didDownloadUpdate:(SUAppcastItem *)item {
+#ifdef BRIX_NATIVE_TEST
     if(getenv("BRIX_OFFICE_UPDATE_PROBE"))fprintf(stderr,"OFFICE_UPDATE_DOWNLOADED %s\n",item.versionString.UTF8String);
+#endif
 }
 - (BOOL)updater:(SPUUpdater *)instance willInstallUpdateOnQuit:(SUAppcastItem *)item immediateInstallationBlock:(void (^)(void))install {
-    if(!getenv("BRIX_OFFICE_UPDATE_PROBE"))return NO;
-    fprintf(stderr,"OFFICE_UPDATE_VERIFIED_AND_STAGED %s\n",item.versionString.UTF8String);
-    dispatch_async(dispatch_get_main_queue(),install);return YES;
+    pendingInstallation = [install copy];
+    atomic_store(&updateState, 3);
+#ifdef BRIX_NATIVE_TEST
+    if(getenv("BRIX_OFFICE_UPDATE_PROBE"))fprintf(stderr,"OFFICE_UPDATE_VERIFIED_AND_STAGED %s idle=%d\n",item.versionString.UTF8String,installationIdle);
+#endif
+    installWhenIdle();
+    return YES; // Sparkle also installs on normal quit while documents remain open.
 }
 - (void)updater:(SPUUpdater *)instance didAbortWithError:(NSError *)error {
+    pendingInstallation = nil; installationRequested = NO;
+    if(error.code == SUNoUpdateError) atomic_store(&updateState, 4);
+    else { atomic_store(&updateState, 5); NSLog(@"Brix automatic update failed: %@", error.localizedDescription); }
+#ifdef BRIX_NATIVE_TEST
     if(getenv("BRIX_OFFICE_UPDATE_PROBE"))fprintf(stderr,"OFFICE_UPDATE_ERROR %s\n",error.description.UTF8String);
-}
 #endif
+}
+- (void)updater:(SPUUpdater *)instance willScheduleUpdateCheckAfterDelay:(NSTimeInterval)delay {
+#ifdef BRIX_NATIVE_TEST
+    if(getenv("BRIX_OFFICE_UPDATE_PROBE"))fprintf(stderr,"OFFICE_UPDATE_NEXT_CHECK %.0f\n",delay);
+#endif
+}
+- (void)updater:(SPUUpdater *)instance didFinishUpdateCycleForUpdateCheck:(SPUUpdateCheck)check error:(NSError *)error {
+    if(error == nil && pendingInstallation == nil) atomic_store(&updateState, 4);
+}
 
 - (NSString *)feedURLStringForUpdater:(SPUUpdater *)updater {
     (void)updater;
@@ -64,19 +106,38 @@ int brix_updater_start(void) {
     SPUStandardUserDriver *driver = [[driverClass alloc] initWithHostBundle:host delegate:nil];
     delegate = [BrixUpdateDelegate new];
     SPUUpdater *candidate = [[updaterClass alloc] initWithHostBundle:host applicationBundle:host userDriver:driver delegate:delegate];
+    BOOL uiTest = NO;
+#ifdef BRIX_NATIVE_TEST
+    uiTest = getenv("BRIX_OFFICE_NATIVE_SMOKE") != NULL && getenv("BRIX_OFFICE_UPDATE_PROBE") == NULL;
+#endif
+    if (!uiTest) {
+        // The product's explicit automatic-update policy also repairs old disabled defaults.
+        candidate.automaticallyChecksForUpdates = YES;
+        candidate.automaticallyDownloadsUpdates = YES;
+        candidate.updateCheckInterval = 43200;
+    }
     if (![candidate startUpdater:&error]) {
         NSLog(@"Brix updater could not start: %@", error.localizedDescription);
         return 0;
     }
     updater = candidate;
-#ifdef BRIX_NATIVE_TEST
-    if(getenv("BRIX_OFFICE_UPDATE_PROBE")){
-        updater.automaticallyChecksForUpdates=YES;updater.automaticallyDownloadsUpdates=YES;
+    if (!uiTest && updater.automaticallyChecksForUpdates) {
+        atomic_store(&updateState, 1);
         [updater checkForUpdatesInBackground];
     }
+#ifdef BRIX_NATIVE_TEST
+    if(getenv("BRIX_OFFICE_UPDATE_PROBE"))fprintf(stderr,"OFFICE_UPDATE_AUTOMATIC checks=%d downloads=%d interval=%.0f\n",updater.automaticallyChecksForUpdates,updater.automaticallyDownloadsUpdates,updater.updateCheckInterval);
 #endif
     return 1;
 }
+
+void brix_updater_set_idle(int idle) {
+    NSCAssert([NSThread isMainThread], @"Updater requires the main thread");
+    installationIdle = idle != 0;
+    if (!installationIdle) installationRequested = NO;
+    installWhenIdle();
+}
+int brix_updater_status(void) { return atomic_load(&updateState); }
 
 int brix_updater_check(void) {
     NSCAssert([NSThread isMainThread], @"Updater requires the main thread");

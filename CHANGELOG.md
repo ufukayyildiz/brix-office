@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.5 — 2026-12-20
+
+- Enable automatic checking and downloading at every launch and retain the 12-hour schedule, including installations with older disabled defaults.
+- Silently install and relaunch when the workspace is empty; defer while documents are open and retain normal install-on-quit behavior.
+- Verify idle readiness against native document ownership and preserve the existing unsaved-document quit guard.
+- Show automatic update progress in Turkish and English settings.
+- Add an isolated signed Mac integration test that checks, downloads, defers for an unsaved document and installs without manual update or quit calls.
+
 ## 0.1.4 — 2026-12-20
 
 - Keep Word and Excel formatting tools within the window; move overflow into a right-side arrow list with icons and localized labels.

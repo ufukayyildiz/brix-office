@@ -69,6 +69,8 @@ fn main() {
         "quit_application",
         "check_updates",
         "app_version",
+        "set_update_idle",
+        "update_status",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("Tauri build failed");
