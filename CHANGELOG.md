@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.7 — 2026-12-21
+
+- Always ask where to save an exported PDF using the native save panel. Show the selected path only after the write succeeds; report cancellation without changing the source document.
+- Add the macOS sandbox printing entitlement so the system print panel opens from Word, Excel and spreadsheet print preview.
+- Keep PDF/print preparation progress separate from save completion. Report unsupported exports instead of entering the blocked web printing fallback.
+- Verify real native save/print panels with disposable Word and Excel documents, plus save cancellation and invalid-input rejection. Check the printing entitlement on both release artifacts.
+
 ## 0.1.6 — 2026-12-20
 
 - Keep the toolbar arrow list open while choosing commands, including delayed interaction and engine layout updates.

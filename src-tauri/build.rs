@@ -73,6 +73,7 @@ fn main() {
         "set_update_idle",
         "update_status",
         "print_document",
+        "save_pdf",
         "telemetry_settings",
         "configure_telemetry",
         "report_error_code",

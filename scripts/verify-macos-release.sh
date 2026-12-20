@@ -27,6 +27,10 @@ assert_app() {
     app=$1
     codesign --verify --deep --strict "$app"
     assert_developer_id "$app"
+    codesign --display --entitlements :- "$app" >"$tmp/entitlements.plist" 2>/dev/null
+    [ "$(/usr/libexec/PlistBuddy -c 'Print com.apple.security.app-sandbox' "$tmp/entitlements.plist")" = true ]
+    [ "$(/usr/libexec/PlistBuddy -c 'Print com.apple.security.print' "$tmp/entitlements.plist")" = true ]
+    [ "$(/usr/libexec/PlistBuddy -c 'Print com.apple.security.files.user-selected.read-write' "$tmp/entitlements.plist")" = true ]
     xcrun stapler validate "$app"
     info="$app/Contents/Info.plist"
     [ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$info")" = com.brix.office ]

@@ -7,6 +7,11 @@ const env={...process.env,VITE_NATIVE_SMOKE:'1',CARGO_TARGET_DIR:join(root,'.bui
 await run('npm',['run','app:build','--','--debug','--bundles','app','--config',config,'--','--locked'],{env});
 const app=join(root,'.build-target-tabs/debug/bundle/macos/Brix Office Tab Tests.app');
 console.log('Tab UI evidence: '+dir);
+if(process.env.BRIX_OFFICE_PRINT_DIALOGS==='1'){
+ await run('/usr/bin/open',['-n','-F','-a',app,'--stdout',join(dir,'dialogs.stdout'),'--stderr',join(dir,'dialogs.log'),'--env','BRIX_OFFICE_NATIVE_SMOKE=1','--env','BRIX_OFFICE_PRINT_DIALOGS=1','--args','-ApplePersistenceIgnoreState','YES','-NSQuitAlwaysKeepsWindows','NO']);
+ console.log('Interactive PDF and print dialogs ready for verification: '+dir);
+ process.exit(0);
+}
 const printing=process.env.BRIX_OFFICE_PRINT_BENCH==='1';
 for(const width of printing?[1180]:[1180,720]){
  const log=join(dir,`tabs-${width}.log`),stdout=join(dir,`tabs-${width}.stdout`);await writeFile(log,'');

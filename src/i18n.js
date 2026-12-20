@@ -5,6 +5,7 @@ export const messages = {
 Object.assign(messages.tr,{printPreparing:'Yazdırma hazırlanıyor…',printPages:'Yazdırma: {done} / {total} sayfa hazırlanıyor…',printDialog:'macOS yazdırma penceresi açılıyor…'});
 Object.assign(messages.en,{printPreparing:'Preparing to print…',printPages:'Printing: preparing page {done} of {total}…',printDialog:'Opening the macOS print dialog…'});
 Object.assign(messages.tr,{
+ pdfPreparing:'PDF hazırlanıyor…',pdfPages:'PDF: {done} / {total} sayfa hazırlanıyor…',pdfSaveDialog:'PDF için kayıt konumu seç…',pdfSaved:'PDF kaydedildi: {path}',pdfTooLarge:'PDF bu sürümün 64 MB sınırını aşıyor.',
  printClosed:'Yazdırma penceresi kapatıldı.',usageConsent:'Kullanım istatistiklerini paylaş',errorConsent:'Teknik hata kodlarını paylaş',
  telemetryHint:'İkisi de isteğe bağlıdır ve başlangıçta kapalıdır. Belge içeriği, dosya adı/yolu, yazıcı adı ve parola gönderilmez.',
  telemetryDetails:'Hangi veriler gönderilir?',
@@ -12,6 +13,7 @@ Object.assign(messages.tr,{
  errorPrivacy:'Ayrı hata izniyle yalnızca önceden tanımlı hata kodu, kaynak bileşen, sürüm, platform, mimari, kanal, dakika hassasiyetinde zaman, tekrar sayısı ve tek rapora ait rastgele kod gönderilir. Ham hata metni, çağrı yığını ve belge verisi gönderilmez. Sunucuda 30 gün; çevrimdışı kuyrukta en çok 100 rapor ve 7 gün tutulur. Kapatınca kuyruk silinir. Tüm işletim sistemi çökmeleri kapsanmaz.'
 });
 Object.assign(messages.en,{
+ pdfPreparing:'Preparing PDF…',pdfPages:'PDF: preparing page {done} of {total}…',pdfSaveDialog:'Choose where to save the PDF…',pdfSaved:'PDF saved: {path}',pdfTooLarge:'The PDF exceeds this version’s 64 MB limit.',
  printClosed:'Print dialog closed.',usageConsent:'Share usage statistics',errorConsent:'Share technical error codes',
  telemetryHint:'Both are optional and off by default. Document contents, file names/paths, printer names and passwords are never sent.',
  telemetryDetails:'What data is sent?',

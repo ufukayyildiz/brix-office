@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Brix Office",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "identifier": "com.brix.office",
   "build": {
     "beforeBuildCommand": "npm run build",
@@ -30,8 +30,9 @@
             "allow-check-updates",
             "allow-app-version",
             "allow-set-update-idle",
-            "allow-update-status"
-            ,"allow-print-document",
+            "allow-update-status",
+            "allow-print-document",
+            "allow-save-pdf",
             "allow-telemetry-settings",
             "allow-configure-telemetry",
             "allow-report-error-code"
