@@ -19,7 +19,7 @@
    const own=measurements.filter(x=>x.kind===kind);if(own[0].pages!==own[1].pages)throw Error('Native print changed page count: '+JSON.stringify(own));
   }
   await report('PRINT TIMING '+JSON.stringify(measurements));
-  let refused=false;try{await invoke('print_document',{data:[110,111,116,112,100,102]});}catch{refused=true;}if(!refused)throw Error('Invalid print document accepted');
+  let refused=false;try{await invoke('print_document',new Uint8Array([110,111,116,112,100,102]));}catch{refused=true;}if(!refused)throw Error('Invalid print document accepted');
   await invoke('plugin:event|emit',{event:'native-snapshot',payload:null});await new Promise(r=>setTimeout(r,1000));
   await report('PRINT ALL PASS');
  }catch(error){await report('PRINT FAIL '+String(error));}

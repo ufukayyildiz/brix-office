@@ -58,7 +58,7 @@ async function attach(info,data,kind){
    const loading=document.createElement('div');loading.className='loading';loading.textContent=t('loading');doc.element.append(loading);
    const api=await officeEngine();const bytes=data?new Uint8Array(data):await api.createBlank(kind==='calc'?'xlsx':'docx',{locale:language});
    const container=document.createElement('div');container.className='office-container';doc.element.append(container);
-   doc.office=await api.mount(container,{file:bytes,fileName:doc.name,locale:language,fontsUrl:new URL('fonts/',location.href).href,convert:true,toolbar:true,onLinkClick:()=>false,onDocumentChange:()=>changed(doc),onChange:()=>changed(doc),onNotice:notice=>status(notice.message),onSave:bytes=>save(false,doc.id,bytes),onError:error=>status(String(error))});
+   doc.office=await api.mount(container,{file:bytes,fileName:doc.name,locale:language,fontsUrl:new URL('fonts/',location.href).href,convert:true,toolbar:true,onLinkClick:()=>false,onDocumentChange:()=>changed(doc),onChange:()=>changed(doc),onNotice:notice=>{if(notice.kind==='error')reportCode('interface_failed');status(notice.message);},onSave:bytes=>save(false,doc.id,bytes),onError:error=>{reportCode('interface_failed');status(String(error));}});
    doc.toolbar=adaptToolbar(container.querySelector('.bym-toolbar'),{t});
    doc.printer=adaptPrinting(doc,{invoke,t,status,onBusy:render,onError:reportCode});
    doc.converted=doc.office.conversion;

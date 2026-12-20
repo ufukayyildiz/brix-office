@@ -1,6 +1,6 @@
 # Security Policy
 
-Security fixes target the latest stable release, currently **0.1.5**. Apple Silicon macOS is the verified distribution. Intel, Windows and Linux need separate runtime verification; an App Store edition has not been published.
+Security fixes target the latest stable release, currently **0.1.6**. Apple Silicon macOS is the verified distribution. Intel, Windows and Linux need separate runtime verification; an App Store edition has not been published.
 
 ## Report privately
 

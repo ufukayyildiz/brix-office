@@ -11,6 +11,8 @@ Fonts: TeX Gyre Bonum, GUST e-foundry, GUST Font License. Distributed unchanged;
 The Word and Excel engine runs on this device. No document upload or external editing service is configured.
 
 Corresponding source for the distributed application and build instructions:
-https://brix-office-updates.devfox.workers.dev/sources/0.1.5
+https://brix-office-updates.devfox.workers.dev/sources/0.1.6
 
 Lucide 1.94.0 — Lucide Icons and Contributors. ISC License, included in Lucide-LICENSE.txt. Source: https://github.com/lucide-icons/lucide
+
+Optional native diagnostics use Reqwest 0.12.28 (Sean McArthur, MIT OR Apache-2.0), Tokio 1.54.2 (Tokio Contributors, MIT) and Rustls 0.23.49 (Rustls Contributors, Apache-2.0 OR ISC OR MIT). Included MIT notices and Rustls ISC notice are copied unchanged from the pinned crates. Sources: https://github.com/seanmonstar/reqwest https://github.com/tokio-rs/tokio https://github.com/rustls/rustls

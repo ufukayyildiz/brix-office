@@ -33,7 +33,7 @@ export function adaptToolbar(toolbar,{t}){
  function open(keyboard=false){if(more.hidden)return;sync();list.hidden=false;more.setAttribute('aria-expanded','true');if(keyboard)controls(list)[0]?.focus({preventScroll:true});}
  function layout(){
   frame=0;if(destroyed||!toolbar.getBoundingClientRect().width)return;
-  const hadFocus=toolbar.contains(document.activeElement),focused=document.activeElement;
+  const wasOpen=!list.hidden,hadFocus=toolbar.contains(document.activeElement),focused=document.activeElement;
   close();
   for(const {node,control}of entries){if(control.matches('.bym-tb-sep'))node.style.display='';row.append(node);}
   more.hidden=true;
@@ -47,7 +47,8 @@ export function adaptToolbar(toolbar,{t}){
   }
   list.style.maxHeight=`${Math.max(48,Math.min(460,toolbar.closest('.document-panel').getBoundingClientRect().bottom-toolbar.getBoundingClientRect().bottom-12))}px`;
   toolbar.scrollLeft=0;sync();
-  if(hadFocus){if(row.contains(focused))focused.focus({preventScroll:true});else if(!more.hidden)more.focus({preventScroll:true});else controls(row)[0]?.focus({preventScroll:true});}
+  if(wasOpen&&!more.hidden){open();if(list.contains(focused))focused.focus({preventScroll:true});}
+  if(hadFocus&&!list.contains(document.activeElement)){if(row.contains(focused))focused.focus({preventScroll:true});else if(!more.hidden)more.focus({preventScroll:true});else controls(row)[0]?.focus({preventScroll:true});}
  }
  function schedule(){if(!frame&&!destroyed)frame=requestAnimationFrame(layout);}
  const engineControls=new Set(entries.map(entry=>entry.control));

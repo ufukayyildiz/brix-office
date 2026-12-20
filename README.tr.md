@@ -15,6 +15,7 @@ Bir dosya aç, düzenle ve cihazına kaydet. Tauri 2, Rust ve BYM Office ile gel
 - Sekmeler, Kaydet/Farklı kaydet ve klavye kısayolları.
 - Hesap veya belge yüklemesi gerekmeden cihazda çalışma.
 - Uygulama içinden indirilen imzalı güncellemeler; açılışta ve uygulama açıkken 12 saatte bir otomatik kontrol.
+- İsteğe bağlı kullanım/hata ayarları başlangıçta kapalıdır. Belge içeriği veya ham hata metni gönderilmez: [Gizlilik](PRIVACY.md).
 
 Doğrulanan dağıtım **macOS 13 ve üzeri Apple Silicon Mac** içindir. DMG, Developer ID imzalı ve Apple noter onaylıdır. İlk kurulumda uygulamayı Uygulamalar’a taşı. Sonraki güncellemeler uygulama içinde otomatik indirilir. Belge açık değilse kurulur ve uygulama yeniden açılır. Belgeler açıksa bekler; normal kapanışta da kurulur. Kaydedilmemiş çalışmalar otomatik kapatılmaz. Intel, Windows ve Linux indirmeleri henüz açık değildir; Mac App Store sürümü yayımlanmadı.
 

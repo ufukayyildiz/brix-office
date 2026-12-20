@@ -117,6 +117,9 @@ int brix_updater_start(void) {
         candidate.automaticallyDownloadsUpdates = YES;
         candidate.updateCheckInterval = 43200;
     }
+#ifdef BRIX_NATIVE_TEST
+    if(getenv("BRIX_OFFICE_UPDATE_PROBE"))candidate.httpHeaders=@{@"X-Brix-Release-Verification":@"1"};
+#endif
     if (![candidate startUpdater:&error]) {
         NSLog(@"Brix updater could not start: %@", error.localizedDescription);
         return 0;

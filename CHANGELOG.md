@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.6 — 2026-12-20
+
+- Keep the toolbar arrow list open while choosing commands, including delayed interaction and engine layout updates.
+- Prepare document PDFs in memory and use the native macOS print dialog, with visible progress and a fallback for unsupported exports.
+- Add separate, initially disabled usage and error reporting choices. Send only bounded version/platform counters and predefined error codes; never document contents, paths, formulas, passwords or raw errors.
+- Document telemetry fields, retention, consent and limitations in English and Turkish privacy notices.
+
 ## 0.1.5 — 2026-12-20
 
 - Enable automatic checking and downloading at every launch and retain the 12-hour schedule, including installations with older disabled defaults.

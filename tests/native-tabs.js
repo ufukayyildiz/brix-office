@@ -8,6 +8,16 @@
  try{
   await wait(()=>globalThis.__BRIX_TEST__);
   const api=__BRIX_TEST__;
+  await invoke('configure_telemetry',{usage:false,errors:false});
+  document.querySelector('#settings-button').click();
+  await wait(()=>!document.querySelector('#usage-consent').disabled&&!document.querySelector('#error-consent').disabled,'telemetry settings');
+  assert(!document.querySelector('#usage-consent').checked&&!document.querySelector('#error-consent').checked,'Telemetry is not off initially');
+  for(const id of ['usage-consent','error-consent']){document.getElementById(id).click();await wait(()=>!document.getElementById(id).disabled,'telemetry opt in');}
+  const consent=await invoke('telemetry_settings');assert(consent.usage&&consent.errors,'Separate telemetry switches did not persist');
+  await invoke('report_error_code',{code:'print_failed'});
+  await invoke('configure_telemetry',{usage:false,errors:false});
+  const disabled=await invoke('telemetry_settings');assert(!disabled.usage&&!disabled.errors,'Telemetry opt out did not persist');
+  document.querySelector('#settings-close').click();await report('TABS TELEMETRY CONSENT AND IPC PASS');
   document.querySelector('#language').value='tr';document.querySelector('#language').dispatchEvent(new Event('change'));
   for(const kind of ['calc','writer','text','text'])await api.create(kind);
   assert(api.documents.size===4,'Could not create four tabs');

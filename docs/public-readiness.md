@@ -14,3 +14,14 @@ Prepared on 20 December 2026. This independent desktop-only history contains the
 Runtime and format limits remain those in README.md and SECURITY.md. The privacy and compatibility text does not promise complete Microsoft Office fidelity, universal OS support or a vulnerability-free application.
 
 The first release from this clean source layout is 0.1.2. Its corresponding source archive contains this desktop project only.
+
+## 0.1.6 review — 20 December 2026
+
+- Rechecked all 10 reachable commits and 196 unique blobs in the desktop history for private-key blocks, common token patterns, developer paths and private backend resource identifiers: no candidates in the checked text. This is a bounded check, not a guarantee that every possible secret is absent.
+- The update backend and preserved old history remain separate. No backend credentials, database migrations, release-upload implementation or private keys are part of this desktop history. AGPL-3.0-only licensing and third-party notices remain included.
+- npm audit of production and development dependencies reported zero known vulnerabilities. Cargo audit reported no known vulnerabilities and three maintenance warnings for the non-Mac file-dialog dependency chain (`zbus_names`, `zvariant`, `zvariant_derive`); no fixed upgrade was available in that advisory database.
+- Eight Node tests and three Rust telemetry tests passed. Native Mac tests at 1180 and 720 pixels verified delayed toolbar interaction, formatting commands, nested menus, resizing, tab closing and separate telemetry consent/IPC.
+- Native printing tests preserved two spreadsheet pages and three Word pages, rejected invalid binary input and created PDFKit print operations. Timings exclude the physical printer and visible dialog interaction; they are not a general performance guarantee.
+- Usage/error reporting is separately opt-in and initially disabled. Only fixed bounded technical fields cross the native HTTPS client; document data and raw error strings are excluded. See PRIVACY.md for fields and retention.
+
+Making the GitHub repository public remains a separate account-owner decision; this review does not change visibility.

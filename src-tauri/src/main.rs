@@ -324,8 +324,10 @@ fn update_status() -> &'static str {
     "autoUnavailable"
 }
 #[tauri::command]
-async fn print_document(app:tauri::AppHandle,data:Vec<u8>)->Result<u32,String>{
+async fn print_document(app:tauri::AppHandle,request:tauri::ipc::Request<'_>)->Result<u32,String>{
+    let tauri::ipc::InvokeBody::Raw(data)=request.body() else{return Err("Binary print document required".into());};
     if data.len()>64*1024*1024 || !data.starts_with(b"%PDF-"){return Err("Invalid print document".into());}
+    let data=data.clone();
     #[cfg(target_os="macos")]
     {
         let (send,receive)=tokio::sync::oneshot::channel();

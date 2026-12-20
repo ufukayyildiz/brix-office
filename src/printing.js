@@ -19,7 +19,7 @@ export function adaptPrinting(doc,{invoke,t,status,onError=()=>{},onBusy=()=>{}}
    if(bytes.byteLength>64*1024*1024){onError('print_fallback');return originalPrint(options);}
    if(performance.now()-started>5000)onError('print_slow');
    status(t('printDialog'));
-   const pages=await invoke('print_document',{data:Array.from(bytes)});
+   const pages=await invoke('print_document',bytes);
    status(t('printClosed'));
    return {pages,dpi:200};
   })().catch(error=>{onError('print_failed');status(String(error));throw error;}).finally(()=>{pending=undefined;doc.printing=false;onBusy();});

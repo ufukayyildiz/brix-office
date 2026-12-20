@@ -17,6 +17,7 @@ Open a file, make your changes and save it locally. Brix Office combines Tauri 2
 - **Stay organized:** work in document tabs, use Save/Save as and standard keyboard shortcuts.
 - **Stay local:** no account, document upload, remote editing service or document-content telemetry.
 - **Stay current:** signed in-app updates, checked automatically at launch and every 12 hours while running.
+- **Optional diagnostics:** separate usage/error settings are off by default. Only fixed technical fields are sent; see [Privacy](PRIVACY.md).
 
 The modern edition does not bundle Chromium, Node.js or the LibreOffice WebAssembly runtime. No RAM, battery or performance comparison with other office suites is claimed.
 

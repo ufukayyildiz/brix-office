@@ -1,6 +1,6 @@
 //! Optional fixed-schema metrics. This module has no document/file-content API.
 use serde::{Deserialize,Serialize};
-use std::{fs,io::Write,path::PathBuf,sync::Mutex,time::{Duration,Instant,SystemTime,UNIX_EPOCH}};
+use std::{fs,io::Write,path::PathBuf,sync::{Mutex,atomic::{AtomicU64,Ordering}},time::{Duration,Instant,SystemTime,UNIX_EPOCH}};
 use tauri::{AppHandle,Manager};
 const ORIGIN:&str="https://brix-office-updates.devfox.workers.dev";
 #[derive(Clone,Copy,PartialEq,Eq,Serialize,Deserialize)]
@@ -17,7 +17,7 @@ struct Event{event_id:String,code:Code,source:Source,version:String,count:u32,oc
 struct Local{usage:bool,errors:bool,installation_id:Option<String>,last_day:Option<u64>,last_version:String,queue:Vec<Event>,#[serde(skip)]last_attempt:Option<Instant>}
 #[derive(Serialize)]
 pub struct Settings{usage:bool,errors:bool}
-pub struct Telemetry{path:Option<PathBuf>,local:Mutex<Local>,transport:tokio::sync::Mutex<()>,cancel:tokio::sync::Notify}
+pub struct Telemetry{path:Option<PathBuf>,local:Mutex<Local>,transport:tokio::sync::Mutex<()>,cancel:tokio::sync::Notify,revision:AtomicU64}
 #[derive(Serialize)]
 #[serde(rename_all="camelCase")]
 struct UsagePayload<'a>{installation_id:&'a str,version:&'a str,platform:&'static str,arch:&'static str,channel:&'static str}
@@ -60,7 +60,7 @@ pub fn init(app:&AppHandle){
  if local.usage&&!local.installation_id.as_deref().is_some_and(valid_id){local.usage=false;local.installation_id=None;}
  if !local.usage{local.installation_id=None;}if !local.errors{local.queue.clear();}
  local.queue.retain(|e|valid_id(&e.event_id)&&valid_version(&e.version)&&e.count>0&&e.count<=10000&&e.occurred_at%60==0&&now().saturating_sub(e.occurred_at)<7*86400);local.queue.truncate(100);
- app.manage(Telemetry{path,local:Mutex::new(local),transport:tokio::sync::Mutex::new(()),cancel:tokio::sync::Notify::new()});
+ app.manage(Telemetry{path,local:Mutex::new(local),transport:tokio::sync::Mutex::new(()),cancel:tokio::sync::Notify::new(),revision:AtomicU64::new(0)});
 }
 pub fn capture(app:&AppHandle,code:Code,source:Source){
  let state=app.state::<Telemetry>();let Ok(mut local)=state.local.lock()else{return;};if !local.errors{return;}
@@ -70,13 +70,15 @@ pub fn capture(app:&AppHandle,code:Code,source:Source){
 pub fn telemetry_settings(app:AppHandle)->Result<Settings,String>{let state=app.state::<Telemetry>();let local=state.local.lock().map_err(|_|"Telemetry settings unavailable")?;Ok(Settings{usage:local.usage,errors:local.errors})}
 #[tauri::command]
 pub async fn configure_telemetry(app:AppHandle,usage:bool,errors:bool)->Result<Settings,String>{
- let state=app.state::<Telemetry>();state.cancel.notify_waiters();let _transport=state.transport.lock().await;
+ let state=app.state::<Telemetry>();state.revision.fetch_add(1,Ordering::AcqRel);state.cancel.notify_waiters();let _transport=state.transport.lock().await;
  let mut local=state.local.lock().map_err(|_|"Telemetry settings unavailable")?;let mut next=local.clone();next.configure(usage,errors);save(&state,&next)?;*local=next;Ok(Settings{usage,errors})
 }
 #[tauri::command]
 pub fn report_error_code(app:AppHandle,code:Code){capture(&app,code,Source::Interface);}
-async fn post<T:Serialize>(client:&reqwest::Client,path:&str,payload:&T,cancel:&tokio::sync::Notify)->bool{
- tokio::select!{_ = cancel.notified()=>false,result=client.post(format!("{ORIGIN}{path}")).json(payload).send()=>result.is_ok_and(|r|r.status()==reqwest::StatusCode::NO_CONTENT)}
+async fn post<T:Serialize>(client:&reqwest::Client,path:&str,payload:&T,state:&Telemetry,revision:u64)->bool{
+ let canceled=state.cancel.notified();tokio::pin!(canceled);canceled.as_mut().enable();
+ if state.revision.load(Ordering::Acquire)!=revision{return false;}
+ tokio::select!{_ = canceled=>false,result=client.post(format!("{ORIGIN}{path}")).json(payload).send()=>result.is_ok_and(|r|r.status()==reqwest::StatusCode::NO_CONTENT)}
 }
 pub fn start(app:AppHandle){
  if cfg!(debug_assertions){return;}
@@ -86,7 +88,7 @@ pub fn start(app:AppHandle){
   loop{
    #[cfg(target_os="macos")]{let failed=unsafe{crate::brix_updater_status()==5};if failed&&!update_failed{capture(&app,Code::UpdateFailed,Source::Native);}update_failed=failed;}
    #[cfg(not(target_os="macos"))]let _=&mut update_failed;
-   let state=app.state::<Telemetry>();let _transport=state.transport.lock().await;let day=now()/86400;let version=app.package_info().version.to_string();
+   let state=app.state::<Telemetry>();let _transport=state.transport.lock().await;let revision=state.revision.load(Ordering::Acquire);let day=now()/86400;let version=app.package_info().version.to_string();
    let focused=app.get_webview_window("main").is_some_and(|w|w.is_focused().unwrap_or(false));
    let snapshot={
     let Ok(mut local)=state.local.lock()else{break;};
@@ -100,11 +102,11 @@ pub fn start(app:AppHandle){
    let Some((identity,events))=snapshot else{drop(_transport);tokio::time::sleep(Duration::from_secs(60)).await;continue;};
    if let Some(id)=identity{
     let payload=UsagePayload{installation_id:&id,version:&version,platform:std::env::consts::OS,arch:std::env::consts::ARCH,channel:channel()};
-    if post(&client,"/v1/usage",&payload,&state.cancel).await{if let Ok(mut local)=state.local.lock(){local.last_day=Some(day);local.last_version=version.clone();let _=save(&state,&local);}}
+    if post(&client,"/v1/usage",&payload,&state,revision).await{if let Ok(mut local)=state.local.lock(){local.last_day=Some(day);local.last_version=version.clone();let _=save(&state,&local);}}
    }
    for event in events{
     let payload=ErrorPayload{event_id:&event.event_id,code:event.code,source:event.source,version:&event.version,count:event.count,occurred_at:event.occurred_at,platform:std::env::consts::OS,arch:std::env::consts::ARCH,channel:channel()};
-    if !post(&client,"/v1/errors",&payload,&state.cancel).await{break;}
+    if !post(&client,"/v1/errors",&payload,&state,revision).await{break;}
     if let Ok(mut local)=state.local.lock(){local.queue.retain(|e|e.event_id!=event.event_id);let _=save(&state,&local);}
    }
    drop(_transport);tokio::time::sleep(Duration::from_secs(60)).await;
