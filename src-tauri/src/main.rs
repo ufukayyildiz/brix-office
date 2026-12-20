@@ -11,6 +11,7 @@ use std::{
 };
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use uuid::Uuid;
+mod telemetry;
 
 #[cfg(target_os = "macos")]
 unsafe extern "C" {
@@ -20,6 +21,7 @@ unsafe extern "C" {
     fn brix_updater_check() -> i32;
     fn brix_updater_set_idle(idle:i32);
     fn brix_updater_status() -> i32;
+    fn brix_print_document(bytes:*const u8,length:usize)->i32;
     fn brix_write_document(
         path: *const std::ffi::c_char,
         data: *const u8,
@@ -322,14 +324,30 @@ fn update_status() -> &'static str {
     "autoUnavailable"
 }
 #[tauri::command]
+async fn print_document(app:tauri::AppHandle,data:Vec<u8>)->Result<u32,String>{
+    if data.len()>64*1024*1024 || !data.starts_with(b"%PDF-"){return Err("Invalid print document".into());}
+    #[cfg(target_os="macos")]
+    {
+        let (send,receive)=tokio::sync::oneshot::channel();
+        app.run_on_main_thread(move || {
+            let pages=unsafe{brix_print_document(data.as_ptr(),data.len())};
+            let _=send.send(if pages>0{Ok(pages as u32)}else{Err("Print dialog could not be opened".to_string())});
+        }).map_err(|e|e.to_string())?;
+        receive.await.map_err(|_|"Print operation interrupted".to_string())?
+    }
+    #[cfg(not(target_os="macos"))]
+    {let _=app;Err("Native printing is only available on macOS".into())}
+}
+#[tauri::command]
 fn app_version(app: tauri::AppHandle) -> String {
     app.package_info().version.to_string()
 }
 
 fn main() {
     tauri::Builder::default().manage(Documents::default()).manage(PendingDocuments::default()).manage(QuitApproved::default())
-      .invoke_handler(tauri::generate_handler![open_document,new_document,read_document,choose_save,save_document,close_document,confirm_discard,take_opened_documents,quit_application,check_updates,set_update_idle,update_status,app_version])
+      .invoke_handler(tauri::generate_handler![open_document,new_document,read_document,choose_save,save_document,close_document,confirm_discard,take_opened_documents,quit_application,check_updates,set_update_idle,update_status,print_document,telemetry::telemetry_settings,telemetry::configure_telemetry,telemetry::report_error_code,app_version])
       .setup(|app| {
+        telemetry::init(app.handle());
         #[cfg(debug_assertions)]
         { use tauri::Listener; app.listen("native-smoke",|event| eprintln!("OFFICE_NATIVE_TEST {}",event.payload()));
           #[cfg(target_os="macos")]
@@ -344,7 +362,7 @@ fn main() {
             #[cfg(debug_assertions)]
             if std::env::var_os("BRIX_OFFICE_NATIVE_SMOKE").is_some() && matches!(payload.event(),tauri::webview::PageLoadEvent::Finished) {
                 eprintln!("OFFICE_NATIVE_TEST page finished");
-                let script=if std::env::var_os("BRIX_OFFICE_UPDATE_PROBE").is_some(){include_str!("../../tests/native-updates.js")}else if std::env::var_os("BRIX_OFFICE_TABS_SMOKE").is_some(){include_str!("../../tests/native-tabs.js")}else{include_str!("../../tests/native-smoke.js")};
+                let script=if std::env::var_os("BRIX_OFFICE_PRINT_BENCH").is_some(){include_str!("../../tests/native-print.js")}else if std::env::var_os("BRIX_OFFICE_UPDATE_PROBE").is_some(){include_str!("../../tests/native-updates.js")}else if std::env::var_os("BRIX_OFFICE_TABS_SMOKE").is_some(){include_str!("../../tests/native-tabs.js")}else{include_str!("../../tests/native-smoke.js")};
                 let _=webview.eval(script);
             }
             #[cfg(not(debug_assertions))]
@@ -360,6 +378,7 @@ fn main() {
         });
         #[cfg(target_os = "macos")]
         unsafe { brix_updater_start(); }
+        telemetry::start(app.handle().clone());
         Ok(())
       })
       .build(tauri::generate_context!()).expect("Brix Office başlatılamadı")

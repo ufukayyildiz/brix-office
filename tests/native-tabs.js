@@ -21,10 +21,14 @@
    const b=more.getBoundingClientRect();assert(b.right<=innerWidth&&b.left>=0,'Overflow arrow is offscreen');
    for(const node of row.querySelectorAll('button,select'))if(!node.hidden){const r=node.getBoundingClientRect();assert(r.right<=row.getBoundingClientRect().right+1,'A visible tool is clipped');}
    more.focus();more.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));
+   await new Promise(r=>setTimeout(r,350));
    assert(!list.hidden&&list.contains(document.activeElement),'Keyboard did not open/focus tool list');
    for(const node of list.querySelectorAll('button,select'))assert(node.getAttribute('aria-label')||node.title,'Overflow tool has no accessible label');
    const enabled=[...list.querySelectorAll('button,select')].filter(node=>!node.disabled);enabled[0].dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true,cancelable:true}));assert(document.activeElement===enabled.at(-1),'End did not reach the last tool');assert(enabled.at(-1).getBoundingClientRect().bottom<=list.getBoundingClientRect().bottom+1,'Last tool is clipped instead of scrolling into view: '+enabled.at(-1).getBoundingClientRect().bottom+' / '+list.getBoundingClientRect().bottom);
    list.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));assert(list.hidden&&document.activeElement===more,'Escape did not close/focus the arrow');
+   doc.office.view.focus();more.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true}));more.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));more.click();
+   await new Promise(r=>setTimeout(r,350));assert(!list.hidden,'Pointer-opened tool list closed on the next frame');
+   list.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
    const initialCount=bar.querySelectorAll('[data-command]').length;
    // Simulate both layout extremes in the native WebView, then restore actual window width.
    const editor=bar.parentElement,originalWidth=editor.style.width;editor.style.width='520px';await wait(()=>Math.round(bar.getBoundingClientRect().width)===520&&list.querySelector('[data-command="alignRight"]'),'narrow toolbar');
@@ -67,7 +71,7 @@
    const r=button(doc.id).getBoundingClientRect(),text=label(doc.id).getBoundingClientRect();assert(r.width>=27.5&&r.height>=27.5,'Close hit area smaller than 28px');assert(text.right<=r.left+1,'Title overlaps close button');
    assert(label(doc.id).getAttribute('aria-controls')===doc.panel.id&&doc.panel.getAttribute('role')==='tabpanel','Tab panel association missing');
   }
-  preview.element.querySelector('.office-tools-more').click();await invoke('plugin:event|emit',{event:'native-snapshot',payload:null});await new Promise(r=>setTimeout(r,1100));
+  preview.element.querySelector('.office-tools-more').click();await new Promise(r=>setTimeout(r,350));assert(!preview.element.querySelector('.office-tools-list').hidden,'Snapshot menu closed before the user could act');await invoke('plugin:event|emit',{event:'native-snapshot',payload:null});await new Promise(r=>setTimeout(r,1100));
   await report('TABS GEOMETRY, FOCUS, CLOSE, CANCEL AND KEYBOARD PASS '+innerWidth);
   for(let i=0;i<14;i++)await api.create('text');
   const selected=api.active;const r=button(selected).getBoundingClientRect();

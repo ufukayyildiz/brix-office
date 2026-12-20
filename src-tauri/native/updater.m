@@ -2,6 +2,7 @@
 #import <Sparkle/Sparkle.h>
 #import <Security/Security.h>
 #import <stdatomic.h>
+#import <PDFKit/PDFKit.h>
 
 static atomic_int updateState; // 0 unavailable, 1 checking, 2 downloading, 3 staged, 4 current, 5 error, 6 installing
 static BOOL installationIdle = NO;
@@ -138,6 +139,25 @@ void brix_updater_set_idle(int idle) {
     installWhenIdle();
 }
 int brix_updater_status(void) { return atomic_load(&updateState); }
+
+// PDF data stays in memory. No document is written to a temporary/public file.
+int brix_print_document(const unsigned char *bytes, size_t length) {
+    NSCAssert([NSThread isMainThread], @"Printing requires the main thread");
+    @try {
+        PDFDocument *document=[[PDFDocument alloc] initWithData:[NSData dataWithBytes:bytes length:length]];
+        if(document == nil || document.pageCount == 0 || document.pageCount > 2000)return -1;
+        NSPrintInfo *info=[NSPrintInfo.sharedPrintInfo copy];
+        NSPrintOperation *operation=[document printOperationForPrintInfo:info scalingMode:kPDFPrintPageScaleDownToFit autoRotate:YES];
+        if(operation == nil)return -1;
+        operation.jobTitle=@"Brix Office";
+        operation.showsPrintPanel=YES;operation.showsProgressPanel=YES;
+#ifdef BRIX_NATIVE_TEST
+        if(getenv("BRIX_OFFICE_PRINT_PROBE")){fprintf(stderr,"OFFICE_NATIVE_PRINT_READY pages=%lu\n",(unsigned long)document.pageCount);return (int)document.pageCount;}
+#endif
+        [operation runOperation]; // Cancel is a normal outcome, not an error report.
+        return (int)document.pageCount;
+    } @catch(NSException *exception) { return -1; }
+}
 
 int brix_updater_check(void) {
     NSCAssert([NSThread isMainThread], @"Updater requires the main thread");

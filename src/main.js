@@ -4,6 +4,7 @@ import {messages,normalizeLanguage} from './i18n.js';
 import './style.css';
 import {createDocumentTabs} from './document-tabs.js';
 import {adaptToolbar} from './toolbar-overflow.js';
+import {adaptPrinting} from './printing.js';
 const $=id=>document.getElementById(id),documents=new Map();
 const native=Boolean(window.__TAURI_INTERNALS__);
 let active,saving=false,engine,lastUpdateIdle;
@@ -12,6 +13,7 @@ const tabs=createDocumentTabs($('tabs'),{onSelect:select,onClose:id=>closeDocume
 let language=normalizeLanguage(localStorage.getItem('brix-office-language')||navigator.language.split('-')[0]);
 const t=key=>messages[language][key];
 function status(message){$('status').textContent=message;}
+function reportCode(code){if(native)invoke('report_error_code',{code}).catch(()=>{});}
 function applyLanguage(){
  document.documentElement.lang=language;
  for(const node of document.querySelectorAll('[data-i18n]'))node.textContent=t(node.dataset.i18n);
@@ -32,11 +34,11 @@ function changed(doc){if(!doc.ready)return;doc.revision++;doc.dirty=true;render(
 async function officeEngine(){return engine??=import('bymoffice');}
 async function create(kind){
  if(!native)return status(t('desktop'));
- try{const info=await invoke('new_document',{kind,language});await attach(info,null,kind);$('new-menu').open=false;}catch(error){status(String(error));}
+ try{const info=await invoke('new_document',{kind,language});await attach(info,null,kind);$('new-menu').open=false;}catch(error){reportCode('document_open_failed');status(String(error));}
 }
 async function open(){
  if(!native)return status(t('desktop'));
- try{const info=await invoke('open_document',{language});if(info)await attach(info,await invoke('read_document',{id:info.id}));}catch(error){status(String(error));}
+ try{const info=await invoke('open_document',{language});if(info)await attach(info,await invoke('read_document',{id:info.id}));}catch(error){reportCode('document_open_failed');status(String(error));}
 }
 async function attach(info,data,kind){
  if(documents.has(info.id))return select(info.id);
@@ -58,11 +60,12 @@ async function attach(info,data,kind){
    const container=document.createElement('div');container.className='office-container';doc.element.append(container);
    doc.office=await api.mount(container,{file:bytes,fileName:doc.name,locale:language,fontsUrl:new URL('fonts/',location.href).href,convert:true,toolbar:true,onLinkClick:()=>false,onDocumentChange:()=>changed(doc),onChange:()=>changed(doc),onNotice:notice=>status(notice.message),onSave:bytes=>save(false,doc.id,bytes),onError:error=>status(String(error))});
    doc.toolbar=adaptToolbar(container.querySelector('.bym-toolbar'),{t});
+   doc.printer=adaptPrinting(doc,{invoke,t,status,onBusy:render,onError:reportCode});
    doc.converted=doc.office.conversion;
    doc.unsupported=['doc','xls','rtf'].includes(doc.office.file.format)&&!doc.converted;loading.remove();
   }
   doc.ready=true;render();status(doc.unsupported?t('readOnly'):doc.converted?t('legacy'):t('ready'));
- }catch(error){doc.toolbar?.destroy();doc.office?.destroy();documents.delete(doc.id);doc.panel.remove();await invoke('close_document',{id:doc.id});if(active===doc.id)active=[...documents.keys()].at(-1);render();status(String(error));}
+ }catch(error){reportCode('document_open_failed');doc.printer?.destroy();doc.toolbar?.destroy();doc.office?.destroy();documents.delete(doc.id);doc.panel.remove();await invoke('close_document',{id:doc.id});if(active===doc.id)active=[...documents.keys()].at(-1);render();status(String(error));}
 }
 function textBytes(doc){
  const value=doc.element.value;
@@ -83,11 +86,11 @@ async function save(saveAs=false,id=active,provided){
   const result=await invoke('save_document',{id,data:Array.from(data)});
   doc.name=result.name;doc.dirty=doc.revision!==revision;doc.converted=undefined;
   status(doc.dirty?t('newChanges'):t('saved'));
- }catch(error){status(String(error));}finally{saving=false;render();}
+ }catch(error){reportCode('document_save_failed');status(String(error));}finally{saving=false;render();}
 }
 async function closeDocument(id){
  const doc=documents.get(id);if(!doc||closing.has(id))return;
- if(saving||!doc.ready)return status(t('busy'));
+ if(saving||!doc.ready||doc.printing)return status(t('busy'));
  const previousFocus=document.activeElement;
  const restoreFocus=tabs.focusedWithin(id),editorFocus=doc.panel.contains(previousFocus);
  closing.add(id);doc.panel.inert=true;render();
@@ -96,7 +99,7 @@ async function closeDocument(id){
   if(doc.dirty&&!await invoke('confirm_discard',{name:doc.name,language}))return;
   await invoke('close_document',{id});
   const order=[...documents.keys()],index=order.indexOf(id),next=order[index+1]||order[index-1];
-  doc.toolbar?.destroy();doc.office?.destroy();doc.panel.remove();documents.delete(id);closed=true;
+  doc.printer?.destroy();doc.toolbar?.destroy();doc.office?.destroy();doc.panel.remove();documents.delete(id);closed=true;
   if(active===id)active=next;
  }finally{
   closing.delete(id);doc.panel.inert=false;render();
@@ -110,18 +113,23 @@ for(const [id,kind]of [['new-writer','writer'],['new-calc','calc'],['new-text','
 for(const button of document.querySelectorAll('[data-create]'))button.onclick=()=>create(button.dataset.create);
 $('save').onclick=()=>save();$('save-as').onclick=()=>save(true);
 async function refreshUpdateState(){if(!native)return;try{const state=await invoke('update_status');$('update-state').textContent=t(state);}catch(error){$('update-state').textContent=String(error);}}
-$('settings-button').onclick=()=>{$('settings').showModal();refreshUpdateState();};$('settings-close').onclick=()=>$('settings').close();
+async function refreshTelemetrySettings(){if(!native)return;const controls=[$('usage-consent'),$('error-consent')];for(const input of controls)input.disabled=true;try{const state=await invoke('telemetry_settings');controls[0].checked=state.usage;controls[1].checked=state.errors;}catch(error){status(String(error));}finally{for(const input of controls)input.disabled=false;}}
+async function configureTelemetry(){const controls=[$('usage-consent'),$('error-consent')];for(const input of controls)input.disabled=true;try{await invoke('configure_telemetry',{usage:controls[0].checked,errors:controls[1].checked});}catch(error){reportCode('storage_failed');status(String(error));await refreshTelemetrySettings();}finally{for(const input of controls)input.disabled=false;}}
+$('usage-consent').onchange=configureTelemetry;$('error-consent').onchange=configureTelemetry;
+$('settings-button').onclick=()=>{$('settings').showModal();refreshUpdateState();refreshTelemetrySettings();};$('settings-close').onclick=()=>$('settings').close();
 $('check-updates').onclick=async()=>{try{await invoke('check_updates');$('update-state').textContent=t('checking');}catch(error){$('update-state').textContent=String(error);}};
 $('license-details').ontoggle=async()=>{try{if($('license-details').open&&!$('license-text').textContent){const response=await fetch(new URL('licenses/NOTICE.txt',location.href));if(!response.ok)throw Error(t('failed'));$('license-text').textContent=await response.text();}}catch(error){$('license-text').textContent=String(error);}};
 $('language').onchange=()=>{language=normalizeLanguage($('language').value);localStorage.setItem('brix-office-language',language);setInterval(()=>{if($('settings').open)refreshUpdateState();},3000);
 applyLanguage();status(t('ready'));};
 document.addEventListener('keydown',event=>{if(!(event.metaKey||event.ctrlKey))return;const key=event.key.toLowerCase();if(key==='s'){event.preventDefault();event.stopImmediatePropagation();save(event.shiftKey);}if(key==='o'){event.preventDefault();event.stopImmediatePropagation();open();}},true);
+document.addEventListener('keydown',event=>{if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='p'){const doc=documents.get(active);if(doc?.printer){event.preventDefault();event.stopImmediatePropagation();doc.printer.print().catch(()=>{});}}},true);
 if(native){
+ window.addEventListener('error',()=>reportCode('interface_failed'));window.addEventListener('unhandledrejection',()=>reportCode('interface_failed'));
  let draining=false;
  const drain=async()=>{if(draining)return;draining=true;try{while(true){const batch=await invoke('take_opened_documents');if(!batch.length)break;for(const info of batch)await attach(info,await invoke('read_document',{id:info.id}));}}catch(error){status(String(error));}finally{draining=false;}};
  listen('documents-opened',drain).then(drain).catch(error=>status(String(error)));
  invoke('app_version').then(version=>$('version').textContent=`v${version}`).catch(error=>status(String(error)));
- listen('request-close',async()=>{if(saving||[...documents.values()].some(doc=>!doc.ready))return status(t('busy'));if([...documents.values()].some(doc=>doc.dirty)&&!await invoke('confirm_discard',{name:null,language}))return;for(const doc of documents.values()){doc.toolbar?.destroy();doc.office?.destroy();}await invoke('quit_application');});
+ listen('request-close',async()=>{if(saving||[...documents.values()].some(doc=>!doc.ready||doc.printing))return status(t('busy'));if([...documents.values()].some(doc=>doc.dirty)&&!await invoke('confirm_discard',{name:null,language}))return;for(const doc of documents.values()){doc.printer?.destroy();doc.toolbar?.destroy();doc.office?.destroy();}await invoke('quit_application');});
 }
 if(import.meta.env.VITE_NATIVE_SMOKE==='1')globalThis.__BRIX_TEST__={documents,create,save,select,closeDocument,applyLanguage,render,get language(){return language;},get active(){return active;}};
 setInterval(()=>{if($('settings').open)refreshUpdateState();},3000);

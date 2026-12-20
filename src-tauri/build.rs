@@ -55,6 +55,7 @@ fn main() {
         println!("cargo:rustc-link-search=framework={}", vendor.display());
         println!("cargo:rustc-link-lib=framework=Security");
         println!("cargo:rustc-link-lib=framework=Cocoa");
+        println!("cargo:rustc-link-lib=framework=PDFKit");
         println!("cargo:rerun-if-changed=native/updater.m");
     }
     let manifest = tauri_build::AppManifest::new().commands(&[
@@ -71,6 +72,10 @@ fn main() {
         "app_version",
         "set_update_idle",
         "update_status",
+        "print_document",
+        "telemetry_settings",
+        "configure_telemetry",
+        "report_error_code",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("Tauri build failed");

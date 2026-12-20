@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-report-error-code"
+description = "Enables the report_error_code command without any pre-configured scope."
+commands.allow = ["report_error_code"]
+
+[[permission]]
+identifier = "deny-report-error-code"
+description = "Denies the report_error_code command without any pre-configured scope."
+commands.deny = ["report_error_code"]

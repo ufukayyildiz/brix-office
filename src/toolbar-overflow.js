@@ -50,7 +50,10 @@ export function adaptToolbar(toolbar,{t}){
   if(hadFocus){if(row.contains(focused))focused.focus({preventScroll:true});else if(!more.hidden)more.focus({preventScroll:true});else controls(row)[0]?.focus({preventScroll:true});}
  }
  function schedule(){if(!frame&&!destroyed)frame=requestAnimationFrame(layout);}
- const observer=new MutationObserver(records=>{sync();if(records.some(record=>record.attributeName==='hidden'))schedule();});
+ const engineControls=new Set(entries.map(entry=>entry.control));
+ // Opening our own list changes `hidden` too. Only engine control visibility
+ // can invalidate the row; reacting to the list itself closes it next frame.
+ const observer=new MutationObserver(records=>{sync();if(records.some(record=>record.attributeName==='hidden'&&engineControls.has(record.target)))schedule();});
  const resize=new ResizeObserver(schedule);resize.observe(toolbar);
  more.addEventListener('click',()=>list.hidden?open(true):close(true));
  const onKey=event=>{

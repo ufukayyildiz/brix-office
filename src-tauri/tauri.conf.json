@@ -31,6 +31,10 @@
             "allow-app-version",
             "allow-set-update-idle",
             "allow-update-status"
+            ,"allow-print-document",
+            "allow-telemetry-settings",
+            "allow-configure-telemetry",
+            "allow-report-error-code"
           ]
         }
       ],

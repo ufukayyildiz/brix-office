@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-configure-telemetry"
+description = "Enables the configure_telemetry command without any pre-configured scope."
+commands.allow = ["configure_telemetry"]
+
+[[permission]]
+identifier = "deny-configure-telemetry"
+description = "Denies the configure_telemetry command without any pre-configured scope."
+commands.deny = ["configure_telemetry"]

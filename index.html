@@ -21,6 +21,10 @@
 <dialog id="settings"><button id="settings-close" class="dialog-close icon-button" aria-label="Kapat">×</button><span class="eyebrow">BRIX OFFICE</span><h2 data-i18n="settingsTitle">Az şey. İyi yapılmış.</h2><p data-i18n="privacy">Word, Excel ve metin düzenleme. Dosyaların bu cihazda kalır.</p>
   <div class="settings-row"><label for="language" data-i18n="language">Arayüz dili</label><select id="language"><option value="tr">Türkçe</option><option value="en">English</option></select></div>
   <div class="settings-row"><span data-i18n="version">Uygulama sürümü</span><span id="version"></span></div>
+  <div class="settings-row"><label for="usage-consent" data-i18n="usageConsent">Kullanım istatistiklerini paylaş</label><input id="usage-consent" type="checkbox" disabled></div>
+  <div class="settings-row"><label for="error-consent" data-i18n="errorConsent">Teknik hata kodlarını paylaş</label><input id="error-consent" type="checkbox" disabled></div>
+  <p class="muted" data-i18n="telemetryHint">İkisi de isteğe bağlıdır ve başlangıçta kapalıdır. Belge içeriği, dosya adı/yolu ve parola gönderilmez.</p>
+  <details><summary data-i18n="telemetryDetails">Hangi veriler gönderilir?</summary><p class="muted" data-i18n="usagePrivacy"></p><p class="muted" data-i18n="errorPrivacy"></p></details>
   <button id="check-updates" data-i18n="checkUpdates">Güncellemeleri denetle</button><p id="update-state" role="status"></p><p class="muted" data-i18n="updateHint">Açılışta ve 12 saatte bir otomatik denetlenir ve uygulama içinde indirilir.</p>
   <p class="muted" data-i18n="compatibility">Eski DOC, RTF ve XLS dosyaları yeni DOCX/XLSX kopyasına dönüştürülür. Karmaşık biçimler değişebilir. Makrolar çalıştırılmaz.</p>
   <details id="license-details"><summary data-i18n="licenses">Açık kaynak lisansları</summary><pre id="license-text"></pre></details>
