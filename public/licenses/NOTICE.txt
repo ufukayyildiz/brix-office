@@ -11,7 +11,7 @@ Fonts: TeX Gyre Bonum, GUST e-foundry, GUST Font License. Distributed unchanged;
 The Word and Excel engine runs on this device. No document upload or external editing service is configured.
 
 Corresponding source for the distributed application and build instructions:
-https://brix-office-updates.devfox.workers.dev/sources/0.1.7
+https://brix-office-updates.devfox.workers.dev/sources/0.1.8
 
 Lucide 1.94.0 — Lucide Icons and Contributors. ISC License, included in Lucide-LICENSE.txt. Source: https://github.com/lucide-icons/lucide
 

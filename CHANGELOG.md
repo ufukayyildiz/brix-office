@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.8 — 2026-12-21
+
+- Add normal size, fit all columns, and fit to one page scaling options to spreadsheet print preview in English and Turkish.
+- Share worksheet page setup with PDF export and native printing, including workbook scope and XLSX persistence. The existing spreadsheet engine's scaling limits still apply.
+- Verify a 24-column, 200-row worksheet in macOS WebKit: 15 pages at normal size, two pages with all columns together, and one page in preview, PDF and native print preparation when fitted to a single page.
+
 ## 0.1.7 — 2026-12-21
 
 - Always ask where to save an exported PDF using the native save panel. Show the selected path only after the write succeeds; report cancellation without changing the source document.

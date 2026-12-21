@@ -19,7 +19,7 @@ function applyLanguage(){
  for(const node of document.querySelectorAll('[data-i18n]'))node.textContent=t(node.dataset.i18n);
  $('settings-button').title=$('settings-button').ariaLabel=t('settings');
  $('settings-close').ariaLabel=t('close');$('tabs').ariaLabel=t('documents');$('language').value=language;
- for(const doc of documents.values())if(doc.office){(doc.office.editor||doc.office.view).setLocale(language);doc.toolbar?.refresh();}
+ for(const doc of documents.values())if(doc.office){(doc.office.editor||doc.office.view).setLocale(language);doc.toolbar?.refresh();doc.printer?.refresh();}
  render();
 }
 function render(){
@@ -122,7 +122,7 @@ $('license-details').ontoggle=async()=>{try{if($('license-details').open&&!$('li
 $('language').onchange=()=>{language=normalizeLanguage($('language').value);localStorage.setItem('brix-office-language',language);setInterval(()=>{if($('settings').open)refreshUpdateState();},3000);
 applyLanguage();status(t('ready'));};
 document.addEventListener('keydown',event=>{if(!(event.metaKey||event.ctrlKey))return;const key=event.key.toLowerCase();if(key==='s'){event.preventDefault();event.stopImmediatePropagation();save(event.shiftKey);}if(key==='o'){event.preventDefault();event.stopImmediatePropagation();open();}},true);
-document.addEventListener('keydown',event=>{if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='p'){const doc=documents.get(active);if(doc?.printer){event.preventDefault();event.stopImmediatePropagation();doc.printer.print().catch(()=>{});}}},true);
+document.addEventListener('keydown',event=>{if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='p'){const doc=documents.get(active);if(doc?.printer&&!doc.office.view.previewing){event.preventDefault();event.stopImmediatePropagation();doc.printer.print().catch(()=>{});}}},true);
 if(native){
  window.addEventListener('error',()=>reportCode('interface_failed'));window.addEventListener('unhandledrejection',()=>reportCode('interface_failed'));
  let draining=false;
@@ -131,6 +131,6 @@ if(native){
  invoke('app_version').then(version=>$('version').textContent=`v${version}`).catch(error=>status(String(error)));
  listen('request-close',async()=>{if(saving||[...documents.values()].some(doc=>!doc.ready||doc.printing))return status(t('busy'));if([...documents.values()].some(doc=>doc.dirty)&&!await invoke('confirm_discard',{name:null,language}))return;for(const doc of documents.values()){doc.printer?.destroy();doc.toolbar?.destroy();doc.office?.destroy();}await invoke('quit_application');});
 }
-if(import.meta.env.VITE_NATIVE_SMOKE==='1')globalThis.__BRIX_TEST__={documents,create,save,select,closeDocument,applyLanguage,render,get language(){return language;},get active(){return active;}};
+if(import.meta.env.VITE_NATIVE_SMOKE==='1')globalThis.__BRIX_TEST__={documents,create,save,select,closeDocument,applyLanguage,render,officeEngine,get language(){return language;},get active(){return active;}};
 setInterval(()=>{if($('settings').open)refreshUpdateState();},3000);
 applyLanguage();status(t('ready'));

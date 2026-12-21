@@ -1,5 +1,8 @@
+import {adaptSheetPrintScale} from './sheet-print-scale.js';
+
 export function adaptPrinting(doc,{invoke,t,status,onError=()=>{},onBusy=()=>{}}){
  const view=doc.office.view,originalPrint=view.print,originalStart=view.startPrint,originalPdf=view.downloadPdf;
+ const scale=adaptSheetPrintScale(doc,{t});
  let pending;
  const run=(options,pdf)=>{
   if(pending)return pending;
@@ -28,5 +31,5 @@ export function adaptPrinting(doc,{invoke,t,status,onError=()=>{},onBusy=()=>{}}
  view.print=print;
  // The pinned engine's spreadsheet preview calls this entry point directly.
  if(/Mac/.test(navigator.platform)&&typeof originalStart==='function')view.startPrint=print;
- return {originalPrint:originalPrint.bind(view),print,destroy(){view.print=originalPrint;view.downloadPdf=originalPdf;if(originalStart)view.startPrint=originalStart;}};
+ return {originalPrint:originalPrint.bind(view),print,refresh:scale.refresh,destroy(){scale.destroy();view.print=originalPrint;view.downloadPdf=originalPdf;if(originalStart)view.startPrint=originalStart;}};
 }

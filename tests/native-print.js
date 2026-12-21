@@ -3,6 +3,38 @@
  const wait=async check=>{for(let i=0;i<600;i++){if(check())return;await new Promise(r=>setTimeout(r,50));}throw Error('Printing test timeout');};
  try{
   await wait(()=>globalThis.__BRIX_TEST__);const api=__BRIX_TEST__,measurements=[];
+  await api.create('calc');
+  const wide=api.documents.get(api.active),view=wide.office.view;
+  view.setCellInput(0,0,'LEFT EDGE');view.setCellInput(0,23,'RIGHT EDGE');
+  view.setCellInput(199,0,'BOTTOM LEFT');view.setCellInput(199,23,'BOTTOM RIGHT');
+  view.setPageSetup({scale:100});
+  view.printPreview();
+  await wait(()=>view.getPrintPreviewState()?.state==='ready');
+  const normal=view.getPrintPreviewState().pages;
+  const scale=wide.element.querySelector('.office-print-scale');
+  if(!scale||normal<=1)throw Error('Wide fixture or preview scaling control missing');
+  async function choose(mode){
+   scale.value=mode;scale.dispatchEvent(new Event('change',{bubbles:true}));
+   await wait(()=>view.getPrintPreviewState()?.state==='ready');
+   return view.getPrintPreviewState().pages;
+  }
+  const width=await choose('width');
+  const engine=await api.officeEngine();
+  const plan=engine.planSheetPages(view.workbook,[view.activeSheet]);
+  if(width<=1||width>=normal||plan.pages.some(entry=>entry.page.cols.first!==0||entry.page.cols.last!==23))throw Error('Fit width split columns or removed vertical pagination');
+  if(await choose('page')!==1)throw Error('Fit sheet did not produce one preview page');
+  const pdf=await view.exportPdf({sheets:'active'});
+  if(await invoke('print_document',pdf)!==1)throw Error('Fit sheet did not produce one PDF page');
+  const printed=await wide.printer.print();
+  if(printed.pages!==1)throw Error('Native print did not retain single-page setup');
+  view.closePrintPreview();view.printPreview();
+  await wait(()=>view.getPrintPreviewState()?.state==='ready');
+  if(wide.element.querySelector('.office-print-scale')?.value!=='page')throw Error('Scaling selection lost on reopen');
+  const saved=await wide.office.save();const reopened=await engine.open(saved);
+  const persisted=engine.pageSetupState(await reopened.workbook(),0);reopened.close();
+  if(!persisted.fitToPage||persisted.fitToWidth!==1||persisted.fitToHeight!==1)throw Error('Page setup not persisted in XLSX');
+  view.closePrintPreview();
+  await report('PRINT FIT PASS '+JSON.stringify({normal,width,page:1,pdf:1,print:printed.pages}));
   window.print=()=>setTimeout(()=>window.dispatchEvent(new Event('afterprint')),0);
   for(const kind of ['calc','writer']){
    const docs=[];
